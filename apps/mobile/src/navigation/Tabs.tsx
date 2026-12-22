@@ -36,8 +36,12 @@ function HomeRoute() {
 
 function ActivityRoute() {
   const nav = useNavigation();
+  const external = useReloadToken();
+  const [reload, setReload] = useState(0);
+  useFocusEffect(useCallback(() => setReload((n) => n + 1), []));
   return (
     <HistoryScreen
+      reloadToken={reload + external}
       onEditExpense={(e) => nav.navigate("Expense", { id: e.id })}
       onClose={() => nav.navigate("Tabs", { screen: "Home" })}
     />

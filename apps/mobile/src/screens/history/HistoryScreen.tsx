@@ -31,9 +31,12 @@ const ALL = "All";
 export function HistoryScreen({
   onEditExpense,
   onClose,
+  reloadToken = 0,
 }: {
   onEditExpense?: (e: Expense) => void;
   onClose: () => void;
+  /** Bump to refetch (keeps search/filter state). */
+  reloadToken?: number;
 }) {
   const insets = useSafeAreaInsets();
 
@@ -54,6 +57,18 @@ export function HistoryScreen({
     void distinctPaymentMethods().then(setPayments);
   }, []);
 
+  // Refetch when the shell bumps the token (focus after save/edit, wipe).
+  const firstToken = useRef(true);
+  useEffect(() => {
+    if (firstToken.current) {
+      firstToken.current = false;
+      return;
+    }
+    void distinctCategories().then(setCategories);
+    void distinctPaymentMethods().then(setPayments);
+    void loadRef.current();
+  }, [reloadToken]);
+
   const filters = useCallback((): FilterState => {
     return {
       ...DEFAULT_FILTERS,
@@ -73,6 +88,9 @@ export function HistoryScreen({
     setHasMore(rows.length === PAGE);
     setLoading(false);
   }, [filters]);
+
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   // Debounce re-querying as the search text / filters change.
   useEffect(() => {
