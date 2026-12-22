@@ -184,8 +184,8 @@ describe("runChatAgent", () => {
     });
   });
 
-  it("comparePeriods flags a baseline outside the range instead of reporting no spending", async () => {
-    h.queue.push([{ total: "500", count: 4 }]); // only period A is queried
+  it("comparePeriods on this month vs last month returns real totals for both (look-back window)", async () => {
+    h.queue.push([{ total: "500", count: 4 }], [{ total: "400", count: 3 }]);
     const llm = vi
       .fn<Llm>()
       .mockResolvedValueOnce({
@@ -199,12 +199,38 @@ describe("runChatAgent", () => {
           }),
         ],
       })
-      .mockResolvedValueOnce({ content: "Last month is outside the range.", toolCalls: [] });
+      .mockResolvedValueOnce({ content: "Up 25 percent.", toolCalls: [] });
 
     await runChatAgent({ ...base, llm });
     const result = JSON.parse(toolMessages(llm.mock.calls[1]![0])[0]!.content);
     expect(result.a).toMatchObject({ total: 500 });
     expect(result.a).not.toHaveProperty("clamped");
+    expect(result.b).toMatchObject({ total: 400, from: "2026-10-31T18:00:00.000Z", to: "2026-11-30T18:00:00.000Z" });
+    expect(result.b).not.toHaveProperty("clamped");
+    expect(result.b).not.toHaveProperty("outsideRange");
+    expect(result.deltaPct).toBe(25);
+  });
+
+  it("comparePeriods still flags a baseline older than one range-length window back", async () => {
+    h.queue.push([{ total: "500", count: 4 }]); // only period A is queried
+    const llm = vi
+      .fn<Llm>()
+      .mockResolvedValueOnce({
+        content: "",
+        toolCalls: [
+          call("comparePeriods", {
+            aFrom: "2026-12-01T00:00:00+06:00",
+            aTo: "2027-01-01T00:00:00+06:00",
+            bFrom: "2026-09-01T00:00:00+06:00",
+            bTo: "2026-10-01T00:00:00+06:00",
+          }),
+        ],
+      })
+      .mockResolvedValueOnce({ content: "September is outside the range.", toolCalls: [] });
+
+    await runChatAgent({ ...base, llm });
+    const result = JSON.parse(toolMessages(llm.mock.calls[1]![0])[0]!.content);
+    expect(result.a).toMatchObject({ total: 500 });
     expect(result.b).toMatchObject({ total: 0, clamped: true, outsideRange: true });
     expect(result.deltaPct).toBeNull();
   });

@@ -215,3 +215,88 @@ describe("chatCompletionWithTools timeout", () => {
     expect(body.tool_choice).toBe("none");
   });
 });
+
+describe("parse deadline budget", () => {
+  it("attemptTimeout caps at the per-call timeout and shrinks to what is left", async () => {
+    const { attemptTimeout, PARSE_TIMEOUT_MS, MIN_ATTEMPT_MS } = await import("./lib/parseBudget.js");
+    expect(attemptTimeout(100_000, 0)).toBe(PARSE_TIMEOUT_MS);
+    expect(attemptTimeout(20_000, 0)).toBe(20_000);
+    expect(attemptTimeout(MIN_ATTEMPT_MS, 0)).toBe(MIN_ATTEMPT_MS);
+    expect(attemptTimeout(MIN_ATTEMPT_MS - 1, 0)).toBeNull();
+    expect(attemptTimeout(10_000, 20_000)).toBeNull();
+  });
+
+  it("the request budget fits inside the 60s function limit", async () => {
+    const { PARSE_REQUEST_BUDGET_MS } = await import("./lib/parseBudget.js");
+    expect(PARSE_REQUEST_BUDGET_MS).toBeLessThanOrEqual(55_000);
+  });
+
+  it("parseExpenses gives each attempt only the remaining budget", async () => {
+    const { parseExpenses } = await import("./lib/llm.js");
+    let t = 0;
+    const timeouts: number[] = [];
+    const fetchMock = vi.fn(async (_url: string, _init: { signal: AbortSignal }) => {
+      t += 30_000; // each provider call takes 30s
+      return mockChat("not json");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const spy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      timeouts.push(ms);
+      return realTimeout(ms);
+    });
+    const err = await parseExpenses(
+      CONFIG,
+      { text: "x", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" },
+      { deadlineAt: 55_000, now: () => t },
+    ).catch((e: Error) => e);
+    spy.mockRestore();
+    expect(timeouts).toEqual([50_000, 25_000]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(err).toBeInstanceOf(Error);
+  });
+
+  it("parseExpenses throws a timeout error, without calling the provider, when the budget is spent", async () => {
+    const { parseExpenses, LlmTimeoutError } = await import("./lib/llm.js");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const err = await parseExpenses(
+      CONFIG,
+      { text: "x", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" },
+      { deadlineAt: 1_000, now: () => 0 },
+    ).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(LlmTimeoutError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a provider timeout is an LlmTimeoutError", async () => {
+    const { chatCompletionWithTools, LlmTimeoutError } = await import("./lib/llm.js");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            init.signal.addEventListener("abort", () => reject(init.signal.reason));
+          }),
+      ),
+    );
+    const err = await chatCompletionWithTools(CONFIG, [{ role: "user", content: "hi" }], [], { timeoutMs: 10 }).catch(
+      (e: Error) => e,
+    );
+    expect(err).toBeInstanceOf(LlmTimeoutError);
+  });
+});
+
+describe("parseExpenses note length", () => {
+  it("truncates a long model note to 280 chars instead of rejecting the item", async () => {
+    const { parseExpenses } = await import("./lib/llm.js");
+    const long = `  ${"a".repeat(400)}  `;
+    const fetchMock = vi.fn(async () =>
+      mockChat(JSON.stringify([{ amount: 9, category: "Food", note: long, spentAt: "2026-09-25T08:00:00Z" }])),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await parseExpenses(CONFIG, { text: "x", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(out[0]!.note).toBe("a".repeat(280));
+  });
+});

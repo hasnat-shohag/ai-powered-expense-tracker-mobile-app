@@ -12,6 +12,9 @@ import { queryParam, truncate, type AdminHandler } from "./types.js";
 const modelsSchema = z.object({ data: z.array(z.object({ id: z.string() })) });
 
 /** Error text safe for the UI: key scrubbed first, then truncated to 200. */
+/** The provider's /models list must answer within this. */
+export const MODELS_TIMEOUT_MS = 12_000;
+
 function safeError(err: unknown, conn: { apiKey: string } | null): string {
   const msg = err instanceof Error ? err.message : String(err);
   return truncate(conn ? redactSecret(msg, conn.apiKey) : msg);
@@ -66,8 +69,10 @@ export const testHandler: AdminHandler = async (req, res) => {
     const conn = await getProviderConnection();
     if (!conn) return sendJson(res, 503, { error: "llm_not_configured" });
     try {
+      // Bounded like an Ask round; a timeout maps to the same safe models_failed.
       const r = await fetch(`${conn.baseUrl.replace(/\/$/, "")}/models`, {
         headers: { authorization: `Bearer ${conn.apiKey}` },
+        signal: AbortSignal.timeout(MODELS_TIMEOUT_MS),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`);
       const list = modelsSchema.parse(await r.json());

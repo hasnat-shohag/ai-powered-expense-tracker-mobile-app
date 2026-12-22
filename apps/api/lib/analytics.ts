@@ -13,7 +13,10 @@ const { expenses } = dbSchema;
  *   - filters `owner_id = $ownerId` and `deleted_at IS NULL` (via the shared
  *     `expenseConditions`), and
  *   - is clamped to the request range: tool-supplied `from`/`to` can narrow
- *     the window, never widen it (`clampRange`).
+ *     the window, never widen it (`clampRange`). The one exception is
+ *     `comparePeriods`, which may also look back one range-length window
+ *     before `range.from` (`compareRange`) so "this month vs last month"
+ *     works on the default range.
  * A window that ends up empty returns zero totals / empty lists, not errors.
  */
 
@@ -259,7 +262,17 @@ export interface PeriodTotal extends ClampFlags {
 }
 
 /**
- * Totals for period A and baseline B (each clamped to the range, with
+ * The window `comparePeriods` may read: the request range extended back by
+ * one range length, i.e. [from - (to - from), to). Still bounded, so a
+ * baseline older than that stays `outsideRange`.
+ */
+export function compareRange(range: TimeRange): TimeRange {
+  const len = Math.max(range.to.getTime() - range.from.getTime(), 0);
+  return { from: new Date(range.from.getTime() - len), to: range.to };
+}
+
+/**
+ * Totals for period A and baseline B (each clamped to `compareRange(range)`, with
  * `clamped`/`outsideRange` flags) and A's change vs B in percent (one
  * decimal); null when B is zero.
  */
@@ -268,10 +281,11 @@ export async function comparePeriods(
   range: TimeRange,
   args: ComparePeriodsArgs,
 ): Promise<{ a: PeriodTotal; b: PeriodTotal; deltaPct: number | null }> {
+  const window = compareRange(range);
   const period = async (from: string, to: string): Promise<PeriodTotal> => {
-    const r = clampRange({ from, to }, range);
+    const r = clampRange({ from, to }, window);
     const t = await totalSpend(ownerId, r, {});
-    return { from: r.from.toISOString(), to: r.to.toISOString(), ...t, ...clampFlags({ from, to }, range) };
+    return { from: r.from.toISOString(), to: r.to.toISOString(), ...t, ...clampFlags({ from, to }, window) };
   };
   const a = await period(args.aFrom, args.aTo);
   const b = await period(args.bFrom, args.bTo);

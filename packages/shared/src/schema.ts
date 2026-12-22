@@ -89,6 +89,9 @@ export const parseRequestSchema = z.object({
       }),
     )
     .min(1),
+  // The client handles per-capture failures (groups with `error`). Older apps
+  // omit it and get the all-or-nothing response they expect.
+  allowPartial: z.boolean().optional(),
 });
 export type ParseRequest = z.infer<typeof parseRequestSchema>;
 
@@ -98,6 +101,8 @@ export const parsedGroupSchema = z.object({
   groupId: z.string().uuid(),
   receiptKey: z.string().nullable().default(null),
   expenses: z.array(expenseSchema),
+  /** Set (with no expenses) when this capture failed alone: ran out of time or unreadable. */
+  error: z.enum(["timeout", "failed"]).optional(),
 });
 export type ParsedGroup = z.infer<typeof parsedGroupSchema>;
 
@@ -301,6 +306,30 @@ export const llmPurposeSchema = z.enum(["parse", "vision", "chat"]);
 export type LlmPurpose = z.infer<typeof llmPurposeSchema>;
 
 /**
+ * True when `tz` is an IANA zone this runtime knows. If the runtime cannot
+ * validate zones at all (no Intl time-zone data, e.g. a limited Hermes build:
+ * even "UTC" throws), it does not block the value; the server still checks.
+ */
+export function isValidTimeZone(tz: string): boolean {
+  if (!tz.trim()) return false;
+  const accepts = (zone: string) => {
+    try {
+      new Intl.DateTimeFormat(undefined, { timeZone: zone });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (accepts(tz)) return true;
+  return typeof Intl === "undefined" || !accepts("UTC");
+}
+
+const defaultsSchema = z.object({
+  currency: z.string().default("BDT"),
+  timezone: z.string().default("Asia/Dhaka"),
+});
+
+/**
  * Admin-managed app settings. An empty model string means "use the env
  * OPENAI_MODEL fallback". `llm.keyId` mirrors the active provider key.
  */
@@ -314,18 +343,26 @@ export const appSettingsSchema = z.object({
   }),
   // Canonical category list fed to the parse prompt.
   categories: z.array(z.string().trim().min(1)).max(30),
-  defaults: z.object({
-    currency: z.string().default("BDT"),
-    timezone: z.string().default("Asia/Dhaka"),
-  }),
+  defaults: defaultsSchema,
   features: z.object({ voice: z.boolean(), receipts: z.boolean(), ask: z.boolean() }),
   // Extra parse instructions appended to the system prompt.
   promptNotes: z.string().max(1000).default(""),
 });
 export type AppSettings = z.infer<typeof appSettingsSchema>;
 
-/** PUT /admin/settings body: any subset of top-level sections, each complete. */
-export const updateAppSettingsSchema = appSettingsSchema.partial();
+/**
+ * PUT /admin/settings body: any subset of top-level sections, each complete.
+ * The write path also checks `defaults.timezone` is a real zone; the read
+ * schema stays lenient so a stored legacy value never breaks GET.
+ */
+export const updateAppSettingsSchema = appSettingsSchema
+  .extend({
+    defaults: defaultsSchema.refine((d) => isValidTimeZone(d.timezone), {
+      message: "Unknown timezone. Use a zone name, like Asia/Dhaka.",
+      path: ["timezone"],
+    }),
+  })
+  .partial();
 export type UpdateAppSettings = z.infer<typeof updateAppSettingsSchema>;
 
 /** GET/PUT /admin/settings response. */

@@ -68,3 +68,27 @@ export function rowToExpense(r: typeof expenses.$inferSelect): Expense {
     deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
   });
 }
+
+/** Minimal query-builder surface (a Drizzle db) for the summary's daily series. */
+interface SelectDb {
+  select: ReturnType<typeof import("drizzle-orm/neon-http").drizzle>["select"];
+}
+
+/**
+ * Daily series for /api/expenses/summary: one row per local day in `tz`. The
+ * tz is bound once; GROUP BY / ORDER BY use the ordinal, since a repeated tz
+ * bind param would not match the SELECT expression in Postgres.
+ */
+export function dailySummaryQuery(db: SelectDb, where: SQL | undefined, tz: string) {
+  const dayKey = sql<string>`to_char(${expenses.spentAt} AT TIME ZONE ${tz}, 'YYYY-MM-DD')`;
+  return db
+    .select({
+      day: dayKey,
+      total: sql<string>`coalesce(sum(${expenses.amount}), 0)`,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(expenses)
+    .where(where)
+    .groupBy(sql`1`)
+    .orderBy(sql`1`);
+}

@@ -12,6 +12,8 @@ import {
   PLAN_ENTITLEMENTS,
   meResponseSchema,
   appSettingsSchema,
+  updateAppSettingsSchema,
+  isValidTimeZone,
   providerKeyPublicSchema,
   createProviderKeySchema,
 } from "./src/index.js";
@@ -208,5 +210,32 @@ describe("admin schemas", () => {
     expect(appSettingsSchema.safeParse({ ...base, promptNotes: "x".repeat(1001) }).success).toBe(
       false,
     );
+  });
+});
+
+describe("timezone validation", () => {
+  it("isValidTimeZone accepts IANA zones and rejects unknown ones", () => {
+    expect(isValidTimeZone("Asia/Dhaka")).toBe(true);
+    expect(isValidTimeZone("UTC")).toBe(true);
+    expect(isValidTimeZone("Mars/Olympus")).toBe(false);
+    expect(isValidTimeZone("")).toBe(false);
+  });
+
+  it("updateAppSettingsSchema rejects an unknown defaults.timezone with a path", () => {
+    const r = updateAppSettingsSchema.safeParse({ defaults: { currency: "BDT", timezone: "Asia/Dhakka" } });
+    expect(r.success).toBe(false);
+    expect(r.error!.issues[0]!.path).toEqual(["defaults", "timezone"]);
+    expect(updateAppSettingsSchema.safeParse({ defaults: { currency: "BDT", timezone: "Asia/Dhaka" } }).success).toBe(true);
+    expect(updateAppSettingsSchema.safeParse({ promptNotes: "x" }).success).toBe(true);
+  });
+
+  it("the read schema stays lenient so a stored value never breaks GET", () => {
+    const s = appSettingsSchema.parse({
+      llm: { keyId: null, parseModel: "", visionModel: "", chatModel: "" },
+      categories: [],
+      defaults: { currency: "BDT", timezone: "Legacy/Zone" },
+      features: { voice: true, receipts: true, ask: true },
+    });
+    expect(s.defaults.timezone).toBe("Legacy/Zone");
   });
 });

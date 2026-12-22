@@ -11,7 +11,7 @@ import { requireAuth } from "../../lib/auth.js";
 import { getDb } from "../../lib/db.js";
 import { badRequest, requireMethod, sendJson, serverError } from "../../lib/http.js";
 import { ensureUser } from "../../lib/users.js";
-import { expenseConditions } from "../../lib/expenseQuery.js";
+import { dailySummaryQuery, expenseConditions } from "../../lib/expenseQuery.js";
 
 const { expenses } = dbSchema;
 
@@ -72,17 +72,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .groupBy(pmKey)
       .orderBy(desc(sql`sum(${expenses.amount})`));
 
-    const dayKey = sql<string>`to_char(${expenses.spentAt} AT TIME ZONE ${user.timezone}, 'YYYY-MM-DD')`;
-    const dailyRows = await db
-      .select({
-        day: dayKey,
-        total: sql<string>`coalesce(sum(${expenses.amount}), 0)`,
-        count: sql<number>`count(*)::int`,
-      })
-      .from(expenses)
-      .where(where)
-      .groupBy(dayKey)
-      .orderBy(dayKey);
+    const dailyRows = await dailySummaryQuery(db, where, user.timezone);
 
     const toBucket = (r: { key: string; total: string; count: number }): SummaryBucket => ({
       key: r.key,

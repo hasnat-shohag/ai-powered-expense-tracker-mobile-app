@@ -156,3 +156,22 @@ describe("ask usage claim SQL", () => {
     expect(params).toEqual(expect.arrayContaining([OWNER, "2026-12-22", 30]));
   });
 });
+
+describe("compareRange", () => {
+  it("extends the range back by one range-length window", () => {
+    const r = a.compareRange(range);
+    expect(r.to).toEqual(range.to);
+    expect(r.from).toEqual(new Date("2026-10-31T00:00:00+06:00"));
+  });
+
+  it("covers all of last month for a this-month range", () => {
+    const r = a.clampRange(
+      { from: "2026-11-01T00:00:00+06:00", to: "2026-12-01T00:00:00+06:00" },
+      a.compareRange(range),
+    );
+    expect(r).toEqual({
+      from: new Date("2026-11-01T00:00:00+06:00"),
+      to: new Date("2026-12-01T00:00:00+06:00"),
+    });
+  });
+});

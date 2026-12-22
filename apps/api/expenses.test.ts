@@ -159,3 +159,15 @@ describe("expenseConditions search", () => {
     expect(q.sql).not.toContain("description");
   });
 });
+
+describe("dailySummaryQuery", () => {
+  it("binds the timezone once and groups/orders by ordinal", async () => {
+    const { drizzle } = await import("drizzle-orm/neon-http");
+    const { db: schema } = await import("@expense/shared");
+    const { dailySummaryQuery } = await import("./lib/expenseQuery.js");
+    const { sql, params } = dailySummaryQuery(drizzle.mock({ schema }), undefined, "Asia/Dhaka").toSQL();
+    expect(params.filter((p) => p === "Asia/Dhaka")).toHaveLength(1);
+    expect(sql).toMatch(/group by 1/i);
+    expect(sql).toMatch(/order by 1/i);
+  });
+});

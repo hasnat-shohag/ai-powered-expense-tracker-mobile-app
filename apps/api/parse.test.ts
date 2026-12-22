@@ -14,7 +14,10 @@ vi.mock("./lib/settings.js", () => ({
   getLlmConfig: h.getLlmConfig,
   getAppSettings: h.getAppSettings,
 }));
-vi.mock("./lib/llm.js", () => ({ parseExpenses: h.parseExpenses }));
+vi.mock("./lib/llm.js", async (orig) => ({
+  ...(await orig<typeof import("./lib/llm.js")>()),
+  parseExpenses: h.parseExpenses,
+}));
 vi.mock("./lib/r2.js", () => ({ uploadReceipt: vi.fn(async () => "receipts/x.jpg") }));
 
 const handler = (await import("./api/parse.js")).default;
@@ -91,4 +94,102 @@ describe("POST /api/parse", () => {
     expect(h.getLlmConfig).toHaveBeenCalledWith("vision");
     expect(out.code).toBe(503);
   });
+
+  const item = { amount: 250, currency: "BDT", category: "Food", note: "Lunch", paymentMethod: null, spentAt: "2026-12-22T06:00:00Z" };
+  const config = { baseUrl: "https://x/v1", apiKey: "k", model: "m", temperature: 0 };
+  const two = (extra: Record<string, unknown> = {}) =>
+    ({
+      method: "POST",
+      body: {
+        captures: [
+          { clientId: "c1", source: "text", text: "lunch 250" },
+          { clientId: "c2", source: "text", text: "tea 20" },
+        ],
+        ...extra,
+      },
+    }) as unknown as VercelRequest;
+
+  it("rejects image captures with 403 feature_disabled when receipts are off", async () => {
+    h.getAppSettings.mockResolvedValue({ ...settings, features: { ...settings.features, receipts: false } });
+    h.getLlmConfig.mockResolvedValue(config);
+    const { res, out } = mockRes();
+    await handler(
+      { method: "POST", body: { captures: [{ clientId: "c1", source: "image", imageBase64: "AAAA" }] } } as unknown as VercelRequest,
+      res,
+    );
+    expect(out.code).toBe(403);
+    expect(out.body).toEqual({ error: "feature_disabled" });
+    expect(h.parseExpenses).not.toHaveBeenCalled();
+  });
+
+  it("rejects voice captures with 403 feature_disabled when voice is off", async () => {
+    h.getAppSettings.mockResolvedValue({ ...settings, features: { ...settings.features, voice: false } });
+    h.getLlmConfig.mockResolvedValue(config);
+    const { res, out } = mockRes();
+    await handler(
+      { method: "POST", body: { captures: [{ clientId: "c1", source: "voice", text: "tea 20" }] } } as unknown as VercelRequest,
+      res,
+    );
+    expect(out.code).toBe(403);
+    expect(out.body).toEqual({ error: "feature_disabled" });
+  });
+
+  it("allows text captures when voice and receipts are off", async () => {
+    h.getAppSettings.mockResolvedValue({ ...settings, features: { voice: false, receipts: false, ask: true } });
+    h.getLlmConfig.mockResolvedValue(config);
+    h.parseExpenses.mockResolvedValue([item]);
+    const { res, out } = mockRes();
+    await handler(req, res);
+    expect(out.code).toBe(200);
+  });
+
+  it("passes one shared request deadline (<= 55s from the start) to every capture", async () => {
+    h.getLlmConfig.mockResolvedValue(config);
+    h.parseExpenses.mockResolvedValue([item]);
+    const before = Date.now();
+    const { res, out } = mockRes();
+    await handler(two(), res);
+    const after = Date.now();
+    expect(out.code).toBe(200);
+    const d1 = h.parseExpenses.mock.calls[0]![2].deadlineAt as number;
+    const d2 = h.parseExpenses.mock.calls[1]![2].deadlineAt as number;
+    expect(d1).toBe(d2);
+    // Set once at the handler's start: start + 55s, start within [before, after].
+    expect(d1).toBeGreaterThanOrEqual(before + 55_000);
+    expect(d1).toBeLessThanOrEqual(after + 55_000);
+  });
+
+  it("with allowPartial, a capture that runs out of time fails alone", async () => {
+    const { LlmTimeoutError } = await import("./lib/llm.js");
+    h.getLlmConfig.mockResolvedValue(config);
+    h.parseExpenses.mockResolvedValueOnce([item]).mockRejectedValueOnce(new LlmTimeoutError());
+    const { res, out } = mockRes();
+    await handler(two({ allowPartial: true }), res);
+    expect(out.code).toBe(200);
+    const groups = (out.body as { groups: { clientId: string; expenses: unknown[]; error?: string }[] }).groups;
+    expect(groups[0]).toMatchObject({ clientId: "c1" });
+    expect(groups[0]!.expenses).toHaveLength(1);
+    expect(groups[0]).not.toHaveProperty("error");
+    expect(groups[1]).toMatchObject({ clientId: "c2", expenses: [], error: "timeout" });
+  });
+
+  it("without allowPartial (older apps), any failed capture fails the request", async () => {
+    const { LlmTimeoutError } = await import("./lib/llm.js");
+    h.getLlmConfig.mockResolvedValue(config);
+    h.parseExpenses.mockResolvedValueOnce([item]).mockRejectedValueOnce(new LlmTimeoutError());
+    const { res, out } = mockRes();
+    await handler(two(), res);
+    expect(out.code).toBe(504);
+    expect(out.body).toEqual({ error: "parse_timeout" });
+  });
+
+  it("fails the request when every capture failed, even with allowPartial", async () => {
+    h.getLlmConfig.mockResolvedValue(config);
+    h.parseExpenses.mockRejectedValue(new Error("LLM parse failed after retry: bad"));
+    const { res, out } = mockRes();
+    await handler(two({ allowPartial: true }), res);
+    expect(out.code).toBe(502);
+    expect((out.body as { error: string }).error).toBe("parse failed");
+  });
 });
+

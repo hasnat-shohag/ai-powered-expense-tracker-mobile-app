@@ -191,7 +191,7 @@ const TOOLS: Record<string, AnyTool> = {
   comparePeriods: tool({
     def: fn(
       "comparePeriods",
-      "Compare total spend of period A against baseline period B. deltaPct is A's change vs B (null when B is 0).",
+      "Compare total spend of period A against baseline period B. deltaPct is A's change vs B (null when B is 0). Periods may reach back one range length before the selected range start (e.g. last month when this month is selected); older periods are flagged outsideRange.",
       {
         aFrom: dateProp("Period A start"),
         aTo: dateProp("Period A end, exclusive"),
@@ -262,6 +262,7 @@ export function chatSystemPrompt(now: Date, tz: string, range: TimeRange): strin
     `Today is ${localDay(now, tz)} in timezone ${tz} (current time ${now.toISOString()}).`,
     `The selected range is ${range.from.toISOString()} (inclusive) to ${range.to.toISOString()} (exclusive), local dates ${localDay(range.from, tz)} to ${localDay(new Date(range.to.getTime() - 1), tz)}.`,
     "Tool dates are ISO-8601 with offset. Anything outside the selected range is clamped to it; results then carry clamped: true, or outsideRange: true when none of the requested period is inside the range.",
+    "Exception: comparePeriods may also read one range length before the selected range start, so comparing with the previous period of the same length works.",
     "If a requested period falls outside the selected range, say so and suggest widening the range.",
     "Answer only from tool results. Never guess or invent numbers.",
     `Amounts are in ${CURRENCY}. Keep answers short: one to three plain sentences. No emoji, no exclamation marks.`,

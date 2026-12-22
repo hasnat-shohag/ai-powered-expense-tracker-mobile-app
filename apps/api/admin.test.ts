@@ -297,6 +297,27 @@ describe("GET /api/admin/test?models=1", () => {
     expect(JSON.stringify(out.body)).not.toContain(RAW_KEY);
   });
 
+  it("bounds the models fetch with a 12s timeout and maps a timeout to models_failed", async () => {
+    h.tables.set(providerKeys, [keyRow()]);
+    const timeouts: number[] = [];
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const spy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      timeouts.push(ms);
+      return realTimeout(ms);
+    });
+    const fetchMock = vi.fn(async (_url: string, init: { signal?: AbortSignal }) => {
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await call("test", "GET", { query: { models: "1" } });
+    spy.mockRestore();
+    expect(timeouts).toContain(12_000);
+    expect(out.code).toBe(502);
+    expect(out.body).toMatchObject({ error: "models_failed" });
+    expect(JSON.stringify(out.body)).not.toContain(RAW_KEY);
+  });
+
   it("503s when there is no key and no env connection", async () => {
     const out = await call("test", "GET", { query: { models: "1" } });
     expect(out.code).toBe(503);
@@ -316,6 +337,12 @@ describe("GET /api/admin/settings", () => {
   it("400s an invalid PUT", async () => {
     const out = await call("settings", "PUT", { body: { promptNotes: "x".repeat(1001) } });
     expect(out.code).toBe(400);
+  });
+
+  it("400s an unknown defaults.timezone with the issue path", async () => {
+    const out = await call("settings", "PUT", { body: { defaults: { currency: "BDT", timezone: "Asia/Dhakka" } } });
+    expect(out.code).toBe(400);
+    expect(JSON.stringify(out.body)).toContain('"path":["defaults","timezone"]');
   });
 
   it("upserts valid sections on PUT", async () => {

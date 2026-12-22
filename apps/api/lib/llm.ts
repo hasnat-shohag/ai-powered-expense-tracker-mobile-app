@@ -1,5 +1,31 @@
 import { z } from "zod";
 import { parseResultSchema, type ParseResult } from "@expense/shared";
+import { attemptTimeout, PARSE_TIMEOUT_MS } from "./parseBudget.js";
+
+export { PARSE_TIMEOUT_MS };
+
+/** A provider call ran out of time, or the parse budget was spent before it started. */
+export class LlmTimeoutError extends Error {
+  constructor(message = "LLM request timed out") {
+    super(message);
+    this.name = "LlmTimeoutError";
+  }
+}
+
+/** The shared note limit (parsedExpenseSchema / expenseSchema max). */
+const NOTE_MAX = 280;
+
+/** Trim + cut an over-long model `note` so one wordy item isn't rejected. */
+function capNotes(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((it) => {
+    if (!it || typeof it !== "object") return it;
+    const note = (it as { note?: unknown }).note;
+    if (typeof note !== "string") return it;
+    const t = note.trim();
+    return t.length > NOTE_MAX ? { ...it, note: t.slice(0, NOTE_MAX).trim() } : it;
+  });
+}
 
 /**
  * Resolved LLM connection for one call. Produced by `getLlmConfig` in
@@ -120,6 +146,9 @@ function stripFences(s: string): string {
 /**
  * Call the LLM and validate its output against the shared Zod schema, retrying
  * once with a corrective message if the first response fails to parse/validate.
+ * Every attempt's timeout is what is left of `deadlineAt` (capped at
+ * PARSE_TIMEOUT_MS); with too little left it throws LlmTimeoutError without
+ * calling the provider.
  */
 export async function parseExpenses(
   config: LlmConfig,
@@ -129,7 +158,10 @@ export async function parseExpenses(
     nowIso: string;
     tz: string;
   },
+  budget: { deadlineAt?: number; now?: () => number } = {},
 ): Promise<ParseResult> {
+  const now = budget.now ?? Date.now;
+  const deadlineAt = budget.deadlineAt ?? Infinity;
   const userContent: ChatContent = input.imageBase64
     ? [
         { type: "text", text: input.text?.trim() || "Extract every line item from this receipt." },
@@ -154,10 +186,16 @@ export async function parseExpenses(
 
   let lastErr = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const raw = await chatCompletion(config, messages);
+    const timeoutMs = attemptTimeout(deadlineAt, now());
+    if (timeoutMs === null) {
+      throw new LlmTimeoutError(
+        attempt === 0 ? "Parse budget spent before the call" : `Parse budget spent before the retry: ${lastErr}`,
+      );
+    }
+    const raw = await chatCompletion(config, messages, { timeoutMs });
     const parsed = safeJson(stripFences(raw));
     if (parsed.ok) {
-      const validated = parseResultSchema.safeParse(parsed.value);
+      const validated = parseResultSchema.safeParse(capNotes(parsed.value));
       if (validated.success) return validated.data;
       lastErr = validated.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     } else {
@@ -188,9 +226,8 @@ export async function chatCompletion(
   return (await chatCompletionWithTools(config, messages, [], { ...opts, timeoutMs })).content;
 }
 
-/** Per-call timeouts. Ask makes up to 4 sequential calls inside a 60s function. */
+/** Per-call timeout for an Ask round (up to 4 sequential calls inside a 60s function). */
 export const CHAT_TIMEOUT_MS = 12_000;
-export const PARSE_TIMEOUT_MS = 50_000;
 
 export interface CompletionOptions {
   maxTokens?: number;
@@ -239,7 +276,7 @@ export async function chatCompletionWithTools(
   } catch (err) {
     const name = (err as Error)?.name;
     if (signal.aborted || name === "TimeoutError" || name === "AbortError") {
-      throw new Error(`LLM request timed out after ${timeoutMs}ms`);
+      throw new LlmTimeoutError(`LLM request timed out after ${timeoutMs}ms`);
     }
     throw err;
   }
