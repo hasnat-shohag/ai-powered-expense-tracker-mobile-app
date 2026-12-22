@@ -7,4 +7,8 @@ export type {
   NewUserRow,
   SubscriptionRow,
   NewSubscriptionRow,
+  AppSettingRow,
+  NewAppSettingRow,
+  ProviderKeyRow,
+  NewProviderKeyRow,
 } from "./drizzle.js";

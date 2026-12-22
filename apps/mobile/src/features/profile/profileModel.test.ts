@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstText, initials, lastSyncedLabel, readIsAdmin } from "./profileModel";
+import { firstText, initials, lastSyncedLabel } from "./profileModel";
 
 describe("initials", () => {
   it("uses first and last word of the name", () => {
@@ -34,14 +34,5 @@ describe("firstText", () => {
   it("skips empty and literal undefined/null strings", () => {
     expect(firstText(undefined, "", "undefined", " null ", "Rafi")).toBe("Rafi");
     expect(firstText(null, "  ")).toBeNull();
-  });
-});
-
-describe("readIsAdmin", () => {
-  it("is true only for a boolean true", () => {
-    expect(readIsAdmin({ isAdmin: true })).toBe(true);
-    expect(readIsAdmin({ isAdmin: "true" })).toBe(false);
-    expect(readIsAdmin({ user: {} })).toBe(false);
-    expect(readIsAdmin(null)).toBe(false);
   });
 });

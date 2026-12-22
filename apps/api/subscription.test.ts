@@ -95,6 +95,29 @@ describe("POST /api/subscription", () => {
     );
   });
 
+  it("lets an admin change another user's plan by userId", async () => {
+    h.isAdmin.mockReturnValue(true);
+    h.queue.push([{ ...subRow("pro"), userId: "other" }]); // update ... returning
+    const { res, out } = mockRes();
+    await handler(
+      { method: "POST", body: { plan: "pro", userId: "other" } } as unknown as VercelRequest,
+      res,
+    );
+    expect(out.code).toBe(200);
+    expect(h.ensureUser).not.toHaveBeenCalled();
+  });
+
+  it("404s a userId with no subscription", async () => {
+    h.isAdmin.mockReturnValue(true);
+    h.queue.push([]); // update ... returning nothing
+    const { res, out } = mockRes();
+    await handler(
+      { method: "POST", body: { plan: "pro", userId: "ghost" } } as unknown as VercelRequest,
+      res,
+    );
+    expect(out.code).toBe(404);
+  });
+
   it("400s an invalid plan", async () => {
     h.isAdmin.mockReturnValue(true);
     const { res, out } = mockRes();

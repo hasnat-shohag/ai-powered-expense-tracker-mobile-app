@@ -21,8 +21,9 @@ const { subscriptions } = dbSchema;
 
 /**
  * GET  /api/subscription — current subscription + entitlements.
- * POST /api/subscription — change the plan. Model-only billing: admin-granted,
- *   no payment flow. Non-admins get 403.
+ * POST /api/subscription {plan, userId?} — change the plan (the caller's, or
+ *   `userId`'s from the admin console). Model-only billing: admin-granted, no
+ *   payment flow. Non-admins get 403.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const auth = await requireAuth(req, res);
@@ -45,13 +46,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const parsed = changePlanRequestSchema.safeParse(req.body);
       if (!parsed.success) return badRequest(res, parsed.error);
 
-      // Ensure the subscription row exists, then flip the plan.
-      await ensureUser(auth.ownerId, auth.claims);
+      // `userId` lets the admin console change another user's plan; omitted =
+      // the caller. Only the caller's own row can be provisioned here.
+      const targetId = parsed.data.userId ?? auth.ownerId;
+      if (targetId === auth.ownerId) await ensureUser(auth.ownerId, auth.claims);
       const updated = await getDb()
         .update(subscriptions)
         .set({ plan: parsed.data.plan, updatedAt: new Date() })
-        .where(eq(subscriptions.userId, auth.ownerId))
+        .where(eq(subscriptions.userId, targetId))
         .returning();
+      if (!updated[0]) return sendJson(res, 404, { error: "not found" });
 
       const body: SubscriptionResponse = {
         subscription: toSubscription(updated[0]!),

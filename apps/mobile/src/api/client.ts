@@ -152,17 +152,9 @@ async function jsonRequest<T>(
   return (await res.json()) as T;
 }
 
-/**
- * GET /api/me as unparsed JSON, for callers that read fields the shared schema
- * does not declare yet (e.g. `isAdmin` before Task 5.1 types it).
- */
-export async function getMeRaw(): Promise<unknown> {
-  return jsonRequest<unknown>("GET", "/api/me");
-}
-
-/** GET /api/me — the signed-in user's profile, subscription, and entitlements. */
+/** GET /api/me — the signed-in user's profile, subscription, entitlements, and isAdmin. */
 export async function getMe(): Promise<MeResponse> {
-  return meResponseSchema.parse(await getMeRaw());
+  return meResponseSchema.parse(await jsonRequest<unknown>("GET", "/api/me"));
 }
 
 /** PATCH /api/me — update the editable profile fields (displayName, timezone). */

@@ -10,6 +10,10 @@ import {
   parsedExpenseSchema,
   entitlementsFor,
   PLAN_ENTITLEMENTS,
+  meResponseSchema,
+  appSettingsSchema,
+  providerKeyPublicSchema,
+  createProviderKeySchema,
 } from "./src/index.js";
 
 describe("parseResultSchema", () => {
@@ -137,5 +141,72 @@ describe("expenseQuerySchema", () => {
     expect(expenseQuerySchema.safeParse({ limit: "999" }).success).toBe(false);
     expect(expenseQuerySchema.safeParse({ month: "2026-13-01" }).success).toBe(false);
     expect(expenseQuerySchema.safeParse({ month: "2026-10" }).success).toBe(true);
+  });
+});
+
+describe("admin schemas", () => {
+  const me = {
+    user: {
+      id: "user_1",
+      email: "a@example.com",
+      createdAt: "2026-12-22T00:00:00Z",
+      updatedAt: "2026-12-22T00:00:00Z",
+    },
+    subscription: { plan: "free", status: "active" },
+    entitlements: PLAN_ENTITLEMENTS.free,
+  };
+
+  it("meResponse defaults isAdmin to false and keeps a sent value", () => {
+    expect(meResponseSchema.parse(me).isAdmin).toBe(false);
+    expect(meResponseSchema.parse({ ...me, isAdmin: true }).isAdmin).toBe(true);
+  });
+
+  it("providerKeyPublic strips anything secret", () => {
+    const out = providerKeyPublicSchema.parse({
+      id: "0190a0a0-0000-7000-8000-000000000001",
+      label: "Main",
+      baseUrl: "https://llm.example.com/v1",
+      last4: "abcd",
+      isActive: true,
+      createdAt: "2026-12-22T00:00:00Z",
+      encryptedKey: "v1:a:b:c",
+      apiKey: "sk-secret",
+    });
+    expect(out).not.toHaveProperty("encryptedKey");
+    expect(out).not.toHaveProperty("apiKey");
+  });
+
+  it("createProviderKey requires a URL and an 8+ char key", () => {
+    expect(
+      createProviderKeySchema.safeParse({ baseUrl: "https://a.example.com", apiKey: "12345678" })
+        .success,
+    ).toBe(true);
+    expect(
+      createProviderKeySchema.safeParse({ baseUrl: "https://a.example.com", apiKey: "1234567" })
+        .success,
+    ).toBe(false);
+    expect(createProviderKeySchema.safeParse({ baseUrl: "nope", apiKey: "12345678" }).success).toBe(
+      false,
+    );
+  });
+
+  it("appSettings caps categories at 30 and promptNotes at 1000", () => {
+    const base = {
+      llm: { keyId: null, parseModel: "", visionModel: "", chatModel: "" },
+      categories: [],
+      defaults: {},
+      features: { voice: true, receipts: true, ask: true },
+    };
+    const ok = appSettingsSchema.parse(base);
+    expect(ok.llm.temperature).toBe(0);
+    expect(ok.defaults).toEqual({ currency: "BDT", timezone: "Asia/Dhaka" });
+    expect(ok.promptNotes).toBe("");
+    expect(
+      appSettingsSchema.safeParse({ ...base, categories: Array.from({ length: 31 }, (_, i) => `c${i}`) })
+        .success,
+    ).toBe(false);
+    expect(appSettingsSchema.safeParse({ ...base, promptNotes: "x".repeat(1001) }).success).toBe(
+      false,
+    );
   });
 });

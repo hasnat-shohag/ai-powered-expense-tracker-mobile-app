@@ -1,16 +1,37 @@
 import { z } from "zod";
 import { parseResultSchema, type ParseResult } from "@expense/shared";
-import { env } from "./env.js";
+
+/**
+ * Resolved LLM connection for one call. Produced by `getLlmConfig` in
+ * lib/settings.ts (admin-managed key, else env fallback); this module never
+ * reads env itself.
+ */
+export interface LlmConfig {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  temperature: number;
+}
+
+/** Admin-tunable parts of the parse prompt. */
+export interface PromptOptions {
+  /** Canonical categories the model should prefer. */
+  categories?: string[];
+  /** Extra admin instructions appended to the prompt. */
+  promptNotes?: string;
+  /** Default currency when the input does not state one. */
+  currency?: string;
+}
 
 /** A single OpenAI-compatible chat message (text or multimodal content). */
-type ChatContent =
+export type ChatContent =
   | string
   | Array<
       | { type: "text"; text: string }
       | { type: "image_url"; image_url: { url: string } }
     >;
 
-interface ChatMessage {
+export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: ChatContent;
 }
@@ -26,14 +47,22 @@ const chatResponseSchema = z.object({
  * ("yesterday", "lunch today") resolve to absolute UTC instants. The model must
  * return a JSON array — one object per line item / product.
  */
-export function systemPrompt(nowIso: string, tz: string): string {
+export function systemPrompt(nowIso: string, tz: string, opts: PromptOptions = {}): string {
+  const currency = opts.currency?.trim() || "BDT";
+  const categories = (opts.categories ?? []).map((c) => c.trim()).filter(Boolean);
+  const categoryRule =
+    categories.length > 0
+      ? `Category: Prefer one of: ${categories.join(", ")}; otherwise choose a concise category.`
+      : "Choose a concise, sensible category.";
+  const notes = opts.promptNotes?.trim();
   return [
     "You extract expenses from user input (typed text, transcribed speech, or a receipt photo).",
     `The current time is ${nowIso} and the user's timezone is ${tz}.`,
     "Resolve any relative date/time to an absolute ISO-8601 UTC instant for `spentAt`.",
     "Return ONLY a JSON array. Each distinct product / line item is its own object.",
     "Each object: { amount:number, currency:string, category:string, note:string (what/where, ≤ 8 words, empty if unknown), paymentMethod:string|null, spentAt:string (ISO-8601 UTC) }.",
-    "Default currency to BDT when not stated. Choose a concise, sensible category. Use null for paymentMethod when not mentioned.",
+    `Default currency to ${currency} when not stated. ${categoryRule} Use null for paymentMethod when not mentioned.`,
+    ...(notes ? [`Additional instructions: ${notes}`] : []),
     "No prose, no markdown fences — just the JSON array.",
   ].join("\n");
 }
@@ -49,14 +78,15 @@ function stripFences(s: string): string {
  * Call the LLM and validate its output against the shared Zod schema, retrying
  * once with a corrective message if the first response fails to parse/validate.
  */
-export async function parseExpenses(input: {
-  text?: string;
-  imageBase64?: string;
-  nowIso: string;
-  tz: string;
-}): Promise<ParseResult> {
-  const { OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL } = env();
-
+export async function parseExpenses(
+  config: LlmConfig,
+  input: PromptOptions & {
+    text?: string;
+    imageBase64?: string;
+    nowIso: string;
+    tz: string;
+  },
+): Promise<ParseResult> {
   const userContent: ChatContent = input.imageBase64
     ? [
         { type: "text", text: input.text?.trim() || "Extract every line item from this receipt." },
@@ -68,13 +98,20 @@ export async function parseExpenses(input: {
     : (input.text ?? "").trim();
 
   const messages: ChatMessage[] = [
-    { role: "system", content: systemPrompt(input.nowIso, input.tz) },
+    {
+      role: "system",
+      content: systemPrompt(input.nowIso, input.tz, {
+        categories: input.categories,
+        promptNotes: input.promptNotes,
+        currency: input.currency,
+      }),
+    },
     { role: "user", content: userContent },
   ];
 
   let lastErr = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const raw = await chat(OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL, messages);
+    const raw = await chatCompletion(config, messages);
     const parsed = safeJson(stripFences(raw));
     if (parsed.ok) {
       const validated = parseResultSchema.safeParse(parsed.value);
@@ -93,25 +130,39 @@ export async function parseExpenses(input: {
   throw new Error(`LLM parse failed after retry: ${lastErr}`);
 }
 
-async function chat(
-  baseUrl: string,
-  apiKey: string,
-  model: string,
+/**
+ * One OpenAI-compatible chat completion. Provider error bodies are scrubbed of
+ * the API key before they go into the thrown message, since callers surface
+ * that message to clients.
+ */
+export async function chatCompletion(
+  config: LlmConfig,
   messages: ChatMessage[],
+  opts: { maxTokens?: number } = {},
 ): Promise<string> {
-  const res = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+  const res = await fetch(`${config.baseUrl.replace(/\/$/, "")}/chat/completions`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: `Bearer ${apiKey}`,
+      authorization: `Bearer ${config.apiKey}`,
     },
-    body: JSON.stringify({ model, messages, temperature: 0 }),
+    body: JSON.stringify({
+      model: config.model,
+      messages,
+      temperature: config.temperature,
+      ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
+    }),
   });
   if (!res.ok) {
-    throw new Error(`LLM HTTP ${res.status}: ${await res.text()}`);
+    throw new Error(`LLM HTTP ${res.status}: ${redactSecret(await res.text(), config.apiKey)}`);
   }
   const body = chatResponseSchema.parse(await res.json());
   return body.choices[0]!.message.content;
+}
+
+/** Replace every occurrence of `secret` in `text` (no-op for an empty secret). */
+export function redactSecret(text: string, secret: string): string {
+  return secret ? text.split(secret).join("[redacted]") : text;
 }
 
 function safeJson(s: string): { ok: true; value: unknown } | { ok: false; error: string } {

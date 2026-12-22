@@ -5,11 +5,22 @@ import { z } from "zod";
  * near the mobile app. Validated once at module load so a missing var fails
  * loudly instead of at the first request.
  */
+/** Optional var where an empty string (common in dashboards) means unset. */
+const optional = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
+
 const envSchema = z.object({
   DATABASE_URL: z.string().url(),
-  OPENAI_BASE_URL: z.string().url(),
-  OPENAI_API_KEY: z.string().min(1),
-  OPENAI_MODEL: z.string().min(1),
+  // LLM fallback, used only when no admin-managed provider key is active
+  // (see lib/settings.ts). All optional: parse/chat return 503
+  // llm_not_configured when neither source is set.
+  OPENAI_BASE_URL: optional(z.string().url()),
+  OPENAI_API_KEY: optional(z.string().min(1)),
+  OPENAI_MODEL: optional(z.string().min(1)),
+  // base64 of 32 random bytes (`openssl rand -base64 32`). Encrypts provider
+  // keys at rest (AES-256-GCM). Only required once an admin stores a key; its
+  // length is validated where it is used (lib/secrets.ts).
+  SETTINGS_ENCRYPTION_KEY: optional(z.string().min(1)),
   // Clerk backend verification. CLERK_JWT_KEY is the PEM public key used for
   // networkless JWT verification (no per-request JWKS fetch — matters on cold
   // starts); optional so a fetch-based fallback still works without it.

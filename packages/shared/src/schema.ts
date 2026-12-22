@@ -190,6 +190,9 @@ export const meResponseSchema = z.object({
   user: userProfileSchema,
   subscription: subscriptionSchema,
   entitlements: entitlementsSchema,
+  // Drives the in-app Admin entry. Defaults to false so an older server that
+  // does not send it still parses.
+  isAdmin: z.boolean().default(false),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
@@ -211,9 +214,13 @@ export const updateProfileRequestSchema = z
   });
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
 
-/** POST /subscription request body (admin-only plan change). */
+/**
+ * POST /subscription request body (admin-only plan change). `userId` targets
+ * another user (admin console); omitted = the caller's own subscription.
+ */
 export const changePlanRequestSchema = z.object({
   plan: planSchema,
+  userId: z.string().trim().min(1).optional(),
 });
 export type ChangePlanRequest = z.infer<typeof changePlanRequestSchema>;
 
@@ -276,3 +283,107 @@ export const expenseSummaryResponseSchema = z.object({
   daily: z.array(summaryDaySchema),
 });
 export type ExpenseSummaryResponse = z.infer<typeof expenseSummaryResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Admin: app settings + provider keys. Keys live only in Postgres, encrypted;
+// no schema here ever carries a stored key back to a client.
+// ---------------------------------------------------------------------------
+
+/** Which model an LLM call is for. */
+export const llmPurposeSchema = z.enum(["parse", "vision", "chat"]);
+export type LlmPurpose = z.infer<typeof llmPurposeSchema>;
+
+/**
+ * Admin-managed app settings. An empty model string means "use the env
+ * OPENAI_MODEL fallback". `llm.keyId` mirrors the active provider key.
+ */
+export const appSettingsSchema = z.object({
+  llm: z.object({
+    keyId: z.string().uuid().nullable(),
+    parseModel: z.string(),
+    visionModel: z.string(),
+    chatModel: z.string(),
+    temperature: z.number().min(0).max(1).default(0),
+  }),
+  // Canonical category list fed to the parse prompt.
+  categories: z.array(z.string().trim().min(1)).max(30),
+  defaults: z.object({
+    currency: z.string().default("BDT"),
+    timezone: z.string().default("Asia/Dhaka"),
+  }),
+  features: z.object({ voice: z.boolean(), receipts: z.boolean(), ask: z.boolean() }),
+  // Extra parse instructions appended to the system prompt.
+  promptNotes: z.string().max(1000).default(""),
+});
+export type AppSettings = z.infer<typeof appSettingsSchema>;
+
+/** PUT /admin/settings body: any subset of top-level sections, each complete. */
+export const updateAppSettingsSchema = appSettingsSchema.partial();
+export type UpdateAppSettings = z.infer<typeof updateAppSettingsSchema>;
+
+/** GET/PUT /admin/settings response. */
+export const appSettingsResponseSchema = z.object({ settings: appSettingsSchema });
+export type AppSettingsResponse = z.infer<typeof appSettingsResponseSchema>;
+
+/** A provider key as the admin UI sees it. Never the key itself. */
+export const providerKeyPublicSchema = z.object({
+  id: z.string().uuid(),
+  label: z.string(),
+  baseUrl: z.string(),
+  last4: z.string(),
+  isActive: z.boolean(),
+  createdAt: z.string().datetime({ offset: true }),
+});
+export type ProviderKeyPublic = z.infer<typeof providerKeyPublicSchema>;
+
+/** POST /admin/keys body. */
+export const createProviderKeySchema = z.object({
+  label: z.string().trim().max(80).default(""),
+  baseUrl: z.string().trim().url(),
+  apiKey: z.string().trim().min(8),
+});
+export type CreateProviderKey = z.infer<typeof createProviderKeySchema>;
+
+/** GET /admin/keys response. */
+export const providerKeyListResponseSchema = z.object({
+  keys: z.array(providerKeyPublicSchema),
+});
+export type ProviderKeyListResponse = z.infer<typeof providerKeyListResponseSchema>;
+
+/** POST /admin/keys (create / activate) response. */
+export const providerKeyResponseSchema = z.object({ key: providerKeyPublicSchema });
+export type ProviderKeyResponse = z.infer<typeof providerKeyResponseSchema>;
+
+/** POST /admin/test body. */
+export const adminTestRequestSchema = z.object({ purpose: llmPurposeSchema.default("parse") });
+export type AdminTestRequest = z.infer<typeof adminTestRequestSchema>;
+
+/** POST /admin/test response. `error` is truncated and never contains the key. */
+export const adminTestResponseSchema = z.object({
+  ok: z.boolean(),
+  latencyMs: z.number().int().nonnegative(),
+  model: z.string(),
+  error: z.string().max(200).optional(),
+});
+export type AdminTestResponse = z.infer<typeof adminTestResponseSchema>;
+
+/** GET /admin/test?models=1 response: model ids from `{baseUrl}/models`. */
+export const adminModelsResponseSchema = z.object({ models: z.array(z.string()) });
+export type AdminModelsResponse = z.infer<typeof adminModelsResponseSchema>;
+
+/** One user row in the admin console. */
+export const adminUserSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  displayName: z.string(),
+  plan: planSchema,
+  status: subscriptionStatusSchema,
+  isAdmin: z.boolean(),
+  createdAt: z.string().datetime({ offset: true }),
+  lastSeenAt: z.string().datetime({ offset: true }),
+});
+export type AdminUser = z.infer<typeof adminUserSchema>;
+
+/** GET /admin/users response. */
+export const adminUserListResponseSchema = z.object({ users: z.array(adminUserSchema) });
+export type AdminUserListResponse = z.infer<typeof adminUserListResponseSchema>;

@@ -6,7 +6,7 @@ import {
   type MeResponse,
 } from "@expense/shared";
 import { db as dbSchema } from "@expense/shared";
-import { requireAuth } from "../lib/auth.js";
+import { isAdmin, requireAuth } from "../lib/auth.js";
 import { getDb } from "../lib/db.js";
 import {
   badRequest,
@@ -20,7 +20,7 @@ const { users } = dbSchema;
 
 /**
  * GET  /api/me  — provision (lazily) and return the caller's profile,
- *                 subscription, and resolved entitlements.
+ *                 subscription, resolved entitlements, and `isAdmin`.
  * PATCH /api/me — update the user-editable profile fields (displayName, timezone).
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -34,6 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         user: toUserProfile(bundle.user),
         subscription: toSubscription(bundle.subscription),
         entitlements: entitlementsFor(bundle.subscription.plan),
+        isAdmin: isAdmin(auth.ownerId),
       };
       return sendJson(res, 200, body);
     }
@@ -55,6 +56,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         user: toUserProfile(updated[0] ?? bundle.user),
         subscription: toSubscription(bundle.subscription),
         entitlements: entitlementsFor(bundle.subscription.plan),
+        isAdmin: isAdmin(auth.ownerId),
       };
       return sendJson(res, 200, body);
     }

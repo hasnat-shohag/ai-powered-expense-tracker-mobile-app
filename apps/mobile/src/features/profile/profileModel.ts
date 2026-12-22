@@ -39,10 +39,3 @@ export function firstText(...values: (string | null | undefined)[]): string | nu
   }
   return null;
 }
-
-/** Reads `isAdmin` leniently from an unparsed /me body (false unless strictly true). */
-export function readIsAdmin(raw: unknown): boolean {
-  if (typeof raw !== "object" || raw === null) return false;
-  const v = (raw as { isAdmin?: unknown }).isAdmin;
-  return typeof v === "boolean" ? v : false;
-}

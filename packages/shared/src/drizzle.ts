@@ -6,6 +6,7 @@ import {
   timestamp,
   boolean,
   index,
+  jsonb,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -141,3 +142,41 @@ export const subscriptions = pgTable(
 
 export type SubscriptionRow = typeof subscriptions.$inferSelect;
 export type NewSubscriptionRow = typeof subscriptions.$inferInsert;
+
+/**
+ * `app_settings` — admin-managed key/value settings. One row per top-level
+ * section of `AppSettings` (llm, categories, defaults, features, promptNotes);
+ * absent rows fall back to code defaults.
+ */
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+    .notNull()
+    .defaultNow(),
+  // Clerk id of the admin who last wrote the row.
+  updatedBy: text("updated_by"),
+});
+
+export type AppSettingRow = typeof appSettings.$inferSelect;
+export type NewAppSettingRow = typeof appSettings.$inferInsert;
+
+/**
+ * `provider_keys` — LLM provider API keys, AES-256-GCM encrypted at rest
+ * (`v1:<iv>:<tag>:<ct>`, key from env SETTINGS_ENCRYPTION_KEY). Only `last4`
+ * is ever shown. At most one row is `is_active`; parse/chat use it.
+ */
+export const providerKeys = pgTable("provider_keys", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  label: text("label").notNull().default(""),
+  baseUrl: text("base_url").notNull(),
+  encryptedKey: text("encrypted_key").notNull(),
+  last4: text("last4").notNull(),
+  isActive: boolean("is_active").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+    .notNull()
+    .defaultNow(),
+});
+
+export type ProviderKeyRow = typeof providerKeys.$inferSelect;
+export type NewProviderKeyRow = typeof providerKeys.$inferInsert;

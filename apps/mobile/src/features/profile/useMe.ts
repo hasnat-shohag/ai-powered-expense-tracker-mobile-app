@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { meResponseSchema, type MeResponse } from "@expense/shared";
-import { AuthError, getMeRaw } from "../../api/client";
-import { readIsAdmin } from "./profileModel";
+import type { MeResponse } from "@expense/shared";
+import { AuthError, getMe } from "../../api/client";
 
 export type MeState = {
   me: MeResponse | null;
-  /** From `/api/me`; false until loaded, and false on servers that don't send it. */
+  /** `me.isAdmin` from `/api/me`; false until loaded (and on older servers, via the schema default). */
   isAdmin: boolean;
   loading: boolean;
   error: string | null;
@@ -20,9 +19,8 @@ export function accountErrorMessage(err: unknown): string {
 
 /**
  * Fetches `GET /api/me` (network only; the profile lives server-side). `isAdmin`
- * is read leniently from the raw body so this works before and after the
- * server starts sending it (Task 5.1 makes it typed). Keeps the last good
- * value on a failed reload.
+ * is typed by the shared schema, defaulting to false for older servers. Keeps
+ * the last good value on a failed reload.
  */
 export function useMe(): MeState {
   const [me, setMe] = useState<MeResponse | null>(null);
@@ -43,11 +41,10 @@ export function useMe(): MeState {
     const id = ++seq.current;
     setLoading(true);
     try {
-      const raw = await getMeRaw();
-      const parsed = meResponseSchema.parse(raw);
+      const parsed = await getMe();
       if (!alive.current || id !== seq.current) return;
       setMe(parsed);
-      setIsAdmin(readIsAdmin(raw));
+      setIsAdmin(parsed.isAdmin);
       setError(null);
     } catch (err) {
       if (alive.current && id === seq.current) setError(accountErrorMessage(err));

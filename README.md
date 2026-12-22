@@ -220,6 +220,19 @@ Run these in order when shipping a schema change such as the `note` field.
 2. Deploy the API.
 3. Install the new APK right after. Old APKs still send `merchant` and `description` and lose note edits.
 
+Admin settings store (provider keys managed in the app's Admin area):
+
+4. Generate an encryption key and set it in Vercel as `SETTINGS_ENCRYPTION_KEY` (Production, and Preview if used):
+   ```
+   openssl rand -base64 32
+   ```
+   It must decode to exactly 32 bytes. Keep it safe: stored provider keys cannot be decrypted without it, and rotating it means re-adding every key in Admin.
+5. Re-run the migration file. It now also creates `app_settings` and `provider_keys`, and every statement in it is idempotent, so running it again is safe:
+   ```
+   psql "$DATABASE_URL" -f apps/api/migrations/0002_note_and_settings.sql
+   ```
+6. Redeploy the API. `OPENAI_*` env vars are now optional: they are the fallback when no provider key is active in Admin. With neither, parse answers `503 {"error":"llm_not_configured"}`.
+
 ## Environment / Secrets
 
 You supply these — I wire placeholders, you fill them.
@@ -227,13 +240,14 @@ You supply these — I wire placeholders, you fill them.
 **Backend (`apps/api`, Vercel env):**
 ```
 DATABASE_URL=            # Neon Postgres connection string (pooled)
-OPENAI_BASE_URL=         # OpenAI-compatible endpoint
-OPENAI_API_KEY=          # LLM key (must be a multimodal model)
-OPENAI_MODEL=            # e.g. a vision-capable model id
+OPENAI_BASE_URL=         # optional fallback: OpenAI-compatible endpoint (used when no Admin key is active)
+OPENAI_API_KEY=          # optional fallback LLM key
+OPENAI_MODEL=            # optional fallback model id (also used when an Admin model field is empty)
+SETTINGS_ENCRYPTION_KEY= # base64 of 32 bytes (`openssl rand -base64 32`); encrypts Admin provider keys
 CLERK_SECRET_KEY=        # Clerk backend secret (required)
 CLERK_JWT_KEY=           # Clerk PEM public key (optional, networkless verify)
 ALLOWED_CLERK_USER_IDS=  # optional CSV allowlist (empty = any signed-in user)
-ADMIN_CLERK_USER_IDS=    # optional CSV — admins who may change plans
+ADMIN_CLERK_USER_IDS=    # optional CSV — admins (Admin area, plan changes, provider keys)
 R2_ACCOUNT_ID=
 R2_BUCKET=
 R2_ACCESS_KEY_ID=

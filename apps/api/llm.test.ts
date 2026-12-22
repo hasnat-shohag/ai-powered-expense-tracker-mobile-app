@@ -15,6 +15,13 @@ beforeAll(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
+const CONFIG = {
+  baseUrl: "https://llm.example.com/v1",
+  apiKey: "k-secret-123456",
+  model: "vision-model",
+  temperature: 0,
+};
+
 function mockChat(content: string) {
   return {
     ok: true,
@@ -37,7 +44,7 @@ describe("parseExpenses", () => {
         ),
       ),
     );
-    const out = await parseExpenses({ text: "lunch 250", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" });
+    const out = await parseExpenses(CONFIG, { text: "lunch 250", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" });
     expect(out).toHaveLength(1);
     expect(out[0]!.amount).toBe(250);
   });
@@ -48,7 +55,7 @@ describe("parseExpenses", () => {
       "fetch",
       vi.fn(async () => mockChat('```json\n[{"amount":10,"category":"tea","spentAt":"2026-09-25T08:00:00Z"}]\n```')),
     );
-    const out = await parseExpenses({ text: "tea 10", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" });
+    const out = await parseExpenses(CONFIG, { text: "tea 10", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" });
     expect(out[0]!.category).toBe("tea");
   });
 
@@ -59,7 +66,7 @@ describe("parseExpenses", () => {
       .mockResolvedValueOnce(mockChat("not json at all"))
       .mockResolvedValueOnce(mockChat('[{"amount":5,"category":"snack","spentAt":"2026-09-25T08:00:00Z"}]'));
     vi.stubGlobal("fetch", fetchMock);
-    const out = await parseExpenses({ text: "snack 5", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" });
+    const out = await parseExpenses(CONFIG, { text: "snack 5", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(out[0]!.amount).toBe(5);
   });
@@ -68,7 +75,7 @@ describe("parseExpenses", () => {
     const { parseExpenses } = await import("./lib/llm.js");
     vi.stubGlobal("fetch", vi.fn(async () => mockChat("garbage")));
     await expect(
-      parseExpenses({ text: "x", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" }),
+      parseExpenses(CONFIG, { text: "x", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" }),
     ).rejects.toThrow(/LLM parse failed/);
   });
 });
@@ -81,5 +88,46 @@ describe("systemPrompt", () => {
     expect(p).toContain("≤ 8 words");
     expect(p).not.toContain("merchant");
     expect(p).not.toContain("description");
+  });
+});
+
+describe("systemPrompt options", () => {
+  it("lists canonical categories and appends prompt notes", async () => {
+    const { systemPrompt } = await import("./lib/llm.js");
+    const p = systemPrompt("2026-09-25T09:00:00Z", "Asia/Dhaka", {
+      categories: ["Food", "Transport"],
+      promptNotes: "Rickshaw is Transport.",
+      currency: "USD",
+    });
+    expect(p).toContain("Prefer one of: Food, Transport; otherwise choose a concise category.");
+    expect(p).toContain("Rickshaw is Transport.");
+    expect(p).toContain("Default currency to USD");
+  });
+
+  it("falls back to a free category rule with no list", async () => {
+    const { systemPrompt } = await import("./lib/llm.js");
+    const p = systemPrompt("2026-09-25T09:00:00Z", "Asia/Dhaka");
+    expect(p).toContain("Choose a concise, sensible category.");
+    expect(p).toContain("Default currency to BDT");
+  });
+});
+
+describe("chatCompletion", () => {
+  it("sends the config model + temperature and scrubs the key from errors", async () => {
+    const { chatCompletion } = await import("./lib/llm.js");
+    const fetchMock = vi.fn(async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({}),
+      text: async () => `bad key ${CONFIG.apiKey}`,
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const err = await chatCompletion({ ...CONFIG, temperature: 0.4 }, [
+      { role: "user", content: "hi" },
+    ]).catch((e: Error) => e);
+    expect(String(err)).not.toContain(CONFIG.apiKey);
+    expect(String(err)).toContain("[redacted]");
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(body).toMatchObject({ model: "vision-model", temperature: 0.4 });
   });
 });
