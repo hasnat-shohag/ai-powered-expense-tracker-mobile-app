@@ -34,8 +34,7 @@ export const expenses = pgTable(
     currency: text("currency").notNull().default("BDT"),
     // LLM chooses the category freely; not constrained to an enum.
     category: text("category").notNull(),
-    merchant: text("merchant").notNull().default(""),
-    description: text("description").notNull().default(""),
+    note: text("note").notNull().default(""),
     // cash | bKash | card | bank | ... — nullable, extracted when mentioned.
     paymentMethod: text("payment_method"),
     // How the expense was captured.

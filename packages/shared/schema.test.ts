@@ -7,6 +7,7 @@ import {
   updateProfileRequestSchema,
   changePlanRequestSchema,
   expenseQuerySchema,
+  parsedExpenseSchema,
   entitlementsFor,
   PLAN_ENTITLEMENTS,
 } from "./src/index.js";
@@ -60,6 +61,42 @@ describe("expenseSchema", () => {
     expect(out.currency).toBe("BDT");
     expect(out.deletedAt).toBeNull();
     expect(out.receiptKey).toBeNull();
+  });
+});
+
+describe("note field", () => {
+  const base = {
+    id: "018f0000-0000-7000-8000-000000000000",
+    groupId: "018f0000-0000-7000-8000-000000000001",
+    amount: 100,
+    category: "groceries",
+    source: "text" as const,
+    spentAt: "2026-09-25T10:00:00Z",
+    createdAt: "2026-09-25T10:00:00Z",
+    updatedAt: "2026-09-25T10:00:00Z",
+  };
+
+  it("trims note", () => {
+    expect(expenseSchema.parse({ ...base, note: " Lunch at Star " }).note).toBe(
+      "Lunch at Star",
+    );
+  });
+
+  it("defaults note to empty string", () => {
+    expect(expenseSchema.parse(base).note).toBe("");
+  });
+
+  it("strips legacy merchant key", () => {
+    expect("merchant" in expenseSchema.parse({ ...base, merchant: "X" })).toBe(false);
+  });
+
+  it("parsedExpenseSchema defaults note", () => {
+    const out = parsedExpenseSchema.parse({
+      amount: 120,
+      category: "Food",
+      spentAt: "2026-09-25T10:00:00Z",
+    });
+    expect(out.note).toBe("");
   });
 });
 
