@@ -39,3 +39,13 @@ export function firstText(...values: (string | null | undefined)[]): string | nu
   }
   return null;
 }
+
+/**
+ * Fixed copy for a failed account request, by HTTP status (0 = offline, null
+ * = not an API error). The server's message/body is never shown.
+ */
+export function accountErrorCopy(status: number | null): string {
+  if (status === 401) return "Session rejected. Sign out and back in.";
+  if (status === 0) return "You are offline. Try again when connected.";
+  return "Something went wrong. Try again.";
+}

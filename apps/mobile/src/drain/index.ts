@@ -8,6 +8,7 @@ import {
   removePendingCaptures,
   type PendingCapture,
 } from "../db";
+import { splitParsedGroups } from "./partial";
 
 /**
  * The combined, editable draft produced by draining pending captures through
@@ -18,6 +19,8 @@ export interface Draft {
   items: Expense[];
   captureIds: string[];
   imagePaths: (string | null)[];
+  /** Captures that failed alone on the server; they stay queued. */
+  skipped?: number;
 }
 
 async function toRequestCapture(c: PendingCapture) {
@@ -43,17 +46,12 @@ export async function drainAndParse(): Promise<Draft> {
   }
 
   const captures = await Promise.all(pending.map(toRequestCapture));
-  const req: ParseRequest = { captures };
+  // allowPartial: a capture that fails alone (e.g. out of time) comes back as
+  // a group with `error` and stays queued instead of failing the batch.
+  const req: ParseRequest = { captures, allowPartial: true };
   const { groups } = await parseCaptures(req);
 
-  const items: Expense[] = [];
-  for (const g of groups) items.push(...g.expenses);
-
-  return {
-    items,
-    captureIds: pending.map((p) => p.id),
-    imagePaths: pending.map((p) => p.imagePath),
-  };
+  return splitParsedGroups<Expense>(pending, groups);
 }
 
 /**

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MeResponse } from "@expense/shared";
 import { rememberAppConfig } from "../../api/appConfig";
-import { AuthError, getMe } from "../../api/client";
+import { ApiError, getMe } from "../../api/client";
+import { accountErrorCopy } from "./profileModel";
 
 export type MeState = {
   me: MeResponse | null;
@@ -14,8 +15,8 @@ export type MeState = {
 
 /** User-facing message for a failed account request. */
 export function accountErrorMessage(err: unknown): string {
-  if (err instanceof AuthError) return "Session rejected. Sign out and back in.";
-  return err instanceof Error ? err.message : "Something went wrong.";
+  // AuthError is an ApiError with status 401.
+  return accountErrorCopy(err instanceof ApiError ? err.status : null);
 }
 
 /**

@@ -143,8 +143,8 @@ export function CaptureScreen({ onClose, onDraftReady }: CaptureScreenProps) {
     try {
       const id = fromCamera ? await captureReceiptPhoto() : await captureReceiptFromLibrary();
       if (id) void refresh();
-    } catch (e) {
-      Alert.alert("Could not add image", String(e instanceof Error ? e.message : e));
+    } catch {
+      Alert.alert("Could not add image", "Try again or pick another image.");
     }
   };
 
@@ -160,8 +160,11 @@ export function CaptureScreen({ onClose, onDraftReady }: CaptureScreenProps) {
     void refresh();
   };
 
+  // Set synchronously before any await so a double tap cannot start two parses.
+  const reviewingRef = useRef(false);
   const review = async () => {
-    if (reviewing) return;
+    if (reviewing || reviewingRef.current) return;
+    reviewingRef.current = true;
     setFailure(null);
     setReviewing(true);
     try {
@@ -169,12 +172,10 @@ export function CaptureScreen({ onClose, onDraftReady }: CaptureScreenProps) {
       onDraftReady(draft);
     } catch (e) {
       setFailure(
-        classifyParseError(
-          e instanceof ApiError ? e.status : null,
-          e instanceof Error ? e.message : String(e),
-        ),
+        classifyParseError(e instanceof ApiError ? e.status : null, e instanceof ApiError ? e.body : null),
       );
     } finally {
+      reviewingRef.current = false;
       setReviewing(false);
     }
   };
@@ -220,9 +221,7 @@ export function CaptureScreen({ onClose, onDraftReady }: CaptureScreenProps) {
                 <Text variant="body" style={styles.flex}>
                   {failure.kind === "offline"
                     ? "Parsing needs a connection. Your captures are saved."
-                    : failure.kind === "notConfigured"
-                      ? `${failure.message} Your captures are saved.`
-                      : `Could not read your captures. ${failure.message}`}
+                    : `${failure.message} Your captures are saved.`}
                 </Text>
               </View>
               <Button label="Retry" variant="secondary" onPress={() => void review()} />

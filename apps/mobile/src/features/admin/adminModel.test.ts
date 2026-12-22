@@ -14,6 +14,7 @@ import {
   removeAt,
   seenLabel,
   settingsPayload,
+  settingsServerErrors,
   testResultLabel,
   urlHost,
   validateKeyForm,
@@ -150,6 +151,23 @@ describe("settings form", () => {
     if (!r.ok) {
       expect(Object.keys(r.errors).sort()).toEqual(["currency", "promptNotes", "timezone"]);
     }
+  });
+
+  it("rejects a well-formed but unknown zone inline", () => {
+    const r = settingsPayload({ ...formFromSettings(settings), timezone: "Asia/Dhakka" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.timezone).toBe("Unknown timezone. Use a zone name, like Asia/Dhaka.");
+  });
+
+  it("maps a server 400 on defaults.timezone to the inline field error", () => {
+    expect(
+      settingsServerErrors(400, {
+        error: "bad request",
+        issues: [{ path: ["defaults", "timezone"], message: "Unknown timezone. Use a zone name, like Asia/Dhaka." }],
+      }),
+    ).toEqual({ timezone: "Unknown timezone. Use a zone name, like Asia/Dhaka." });
+    expect(settingsServerErrors(400, { issues: [{ path: ["promptNotes"], message: "too long" }] })).toEqual({});
+    expect(settingsServerErrors(500, null)).toEqual({});
   });
 
   it("accepts UTC and multi-part zones", () => {

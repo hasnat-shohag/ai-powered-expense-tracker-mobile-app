@@ -14,6 +14,9 @@ WebBrowser.maybeCompleteAuthSession();
 
 // Poll a getter until it returns a truthy value or the budget elapses. Used to
 // wait for the OAuth redirect to land via Linking after the custom tab closes.
+const SIGN_IN_UNFINISHED = "Sign-in didn't finish. Try again.";
+const SIGN_IN_FAILED = "Couldn't sign in. Check your connection and try again.";
+
 function pollFor(get: () => string | null, ms: number): Promise<string | null> {
   return new Promise((resolve) => {
     const step = 100;
@@ -89,7 +92,7 @@ export function SignInScreen() {
         callbackUrl = capturedUrl ?? (await pollFor(() => capturedUrl, 3000));
       }
       if (!callbackUrl) {
-        setError(`Sign-in did not complete — browser=${res.type}`);
+        setError(SIGN_IN_UNFINISHED);
         return;
       }
 
@@ -112,16 +115,11 @@ export function SignInScreen() {
       if (sessionId) {
         await setActive({ session: sessionId });
       } else {
-        setError(
-          `Sign-in did not complete — signIn=${signIn.status ?? "-"} signUp=${signUp.status ?? "-"}`,
-        );
+        setError(SIGN_IN_UNFINISHED);
       }
-    } catch (e) {
-      const msg =
-        (e as { errors?: { message?: string }[] })?.errors?.[0]?.message ||
-        (e as Error)?.message ||
-        "unknown error";
-      setError(`Could not sign in — ${msg}`);
+    } catch {
+      // Provider/Clerk details stay out of the UI.
+      setError(SIGN_IN_FAILED);
     } finally {
       sub.remove();
       setBusy(false);

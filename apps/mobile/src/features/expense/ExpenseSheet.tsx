@@ -166,11 +166,10 @@ function Loaded({
         spentAt: working.spentAt,
       });
       finish("Saved");
-    } catch (e) {
+    } catch {
       inFlight.current = false;
       setBusy(false);
-      const m = e instanceof Error ? e.message.trim() : "";
-      setError(m ? `Could not save. ${m}` : "Could not save. Try again.");
+      setError("Could not save. Try again.");
     }
   };
 

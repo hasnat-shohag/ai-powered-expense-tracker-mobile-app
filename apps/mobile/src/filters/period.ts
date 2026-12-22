@@ -162,6 +162,43 @@ export function previousPeriod(p: Period, now: Date = new Date()): Period | null
   }
 }
 
+/**
+ * The baseline a period's total is fairly compared with. For an open period
+ * (one containing `now`) that is the same number of elapsed Dhaka days from
+ * the start of the previous period (today counts), clamped to its length; a
+ * closed period compares with the whole previous one. `partial` is true when
+ * the baseline is cut short; `full` is the whole previous period (for labels).
+ * Null for "all".
+ */
+export function comparableWindow(
+  p: Period,
+  now: Date = new Date(),
+): { period: Period; partial: boolean; full: Period } | null {
+  const prev = previousPeriod(p, now);
+  if (!prev) return null;
+  const closed = { period: prev, partial: false, full: prev };
+  const r = resolvePeriod(p, now);
+  const pr = resolvePeriod(prev, now);
+  if (!r.from || !r.to || !pr.from || !pr.to) return closed;
+  const t = now.getTime();
+  if (t < Date.parse(r.from) || t >= Date.parse(r.to)) return closed;
+  const startDay = dhakaDayNumber(new Date(r.from));
+  const elapsed = dhakaDayNumber(now) - startDay + 1;
+  const prevStart = dhakaDayNumber(new Date(pr.from));
+  const prevLen = dhakaDayNumber(new Date(pr.to)) - prevStart;
+  if (elapsed >= prevLen) return closed;
+  return {
+    period: { kind: "custom", from: dayNumberToYmd(prevStart), to: dayNumberToYmd(prevStart + elapsed - 1) },
+    partial: true,
+    full: prev,
+  };
+}
+
+/** Caption name for a baseline: "Nov", or "the same days in Nov" when cut short. */
+export function comparedWithLabel(name: string, partial: boolean): string {
+  return partial ? `the same days in ${name}` : name;
+}
+
 function parseYmd(ymd: string): { y: number; m: number; d: number } {
   const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
   return { y, m, d };

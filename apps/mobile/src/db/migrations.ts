@@ -54,7 +54,9 @@ export const migrations: string[] = [
   `,
   // v2 — merchant + description collapse into one optional `note`. Backfill
   // joins the non-empty parts with " · " and caps at 280 chars (the shared
-  // schema's max) so no legacy row is ever rejected after the change.
+  // schema's max) so no legacy row is ever rejected after the change. Queued
+  // outbox payloads (the expense JSON) get the same note and lose the legacy
+  // keys, so an offline capture made before the upgrade cannot push note "".
   `
   ALTER TABLE expenses ADD COLUMN note TEXT NOT NULL DEFAULT '';
   UPDATE expenses SET note = substr(
@@ -66,6 +68,11 @@ export const migrations: string[] = [
       END
     ), 1, 280)
   WHERE note = '';
+  UPDATE outbox SET payload = json_set(
+    json_remove(payload, '$.merchant', '$.description'),
+    '$.note',
+    COALESCE((SELECT note FROM expenses WHERE expenses.id = outbox.expense_id), '')
+  );
   ALTER TABLE expenses DROP COLUMN merchant;
   ALTER TABLE expenses DROP COLUMN description;
   `,

@@ -2,7 +2,7 @@
  * Pure helpers for the admin screens: category list edits, key display, form
  * validation and error wording. No react-native import (tested in Node).
  */
-import type { AppSettings, LlmPurpose, UpdateAppSettings } from "@expense/shared";
+import { isValidTimeZone, type AppSettings, type LlmPurpose, type UpdateAppSettings } from "@expense/shared";
 
 // ---------------------------------------------------------------------------
 // Categories
@@ -206,6 +206,7 @@ export function settingsPayload(f: SettingsForm): SettingsPayloadResult {
   const errors: SettingsFormErrors = {};
   if (!/^[A-Z]{3}$/.test(currency)) errors.currency = "Use a three-letter code, like BDT.";
   if (!TZ_RE.test(timezone)) errors.timezone = "Use a zone name, like Asia/Dhaka.";
+  else if (!isValidTimeZone(timezone)) errors.timezone = UNKNOWN_TZ;
   if (f.promptNotes.length > PROMPT_NOTES_MAX) {
     errors.promptNotes = `Keep notes under ${PROMPT_NOTES_MAX} characters.`;
   }
@@ -219,6 +220,23 @@ export function settingsPayload(f: SettingsForm): SettingsPayloadResult {
       promptNotes: f.promptNotes.trim(),
     },
   };
+}
+
+const UNKNOWN_TZ = "Unknown timezone. Use a zone name, like Asia/Dhaka.";
+
+/**
+ * Inline field errors from a rejected PUT: a 400 whose zod issue points at
+ * `defaults.timezone` shows under the Timezone field (fixed copy).
+ */
+export function settingsServerErrors(status: number | null, body: unknown): SettingsFormErrors {
+  if (status !== 400) return {};
+  const issues = field(body, "issues");
+  if (!Array.isArray(issues)) return {};
+  const hit = issues.some((i) => {
+    const path = field(i, "path");
+    return Array.isArray(path) && path[0] === "defaults" && path[1] === "timezone";
+  });
+  return hit ? { timezone: UNKNOWN_TZ } : {};
 }
 
 export function sameForm(a: SettingsForm, b: SettingsForm): boolean {

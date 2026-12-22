@@ -13,7 +13,7 @@ import {
 import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";
 import { activeFilterCount, DEFAULT_FILTERS, type FilterState } from "../../filters/filters";
-import { periodLabel, previousPeriod, type MonthKey, type Period } from "../../filters/period";
+import { comparableWindow, comparedWithLabel, periodLabel, type MonthKey, type Period } from "../../filters/period";
 import { useReloadToken } from "../../navigation/reload";
 import type { RootParams } from "../../navigation/types";
 import { Amount, Button, EmptyState, IconButton, Skeleton, Surface, Text } from "../../ui";
@@ -27,8 +27,8 @@ import { TrendChart } from "./TrendChart";
 type Data = {
   /** The filters this data was loaded for. */
   filters: FilterState;
-  /** Previous period it was compared with; null for all time. */
-  previous: Period | null;
+  /** Baseline it was compared with (cut to the same elapsed days for an open period); null for all time. */
+  previous: { full: Period; partial: boolean } | null;
   model: Insights;
 };
 
@@ -57,9 +57,15 @@ function InsightsSkeleton() {
 }
 
 /** Change vs the previous period, colored like the rest of the app (up = negative). */
-function DeltaLine({ pct, previous }: { pct: number | null; previous: Period | null }) {
+function DeltaLine({
+  pct,
+  previous,
+}: {
+  pct: number | null;
+  previous: { full: Period; partial: boolean } | null;
+}) {
   if (!previous) return null;
-  const label = periodLabel(previous);
+  const label = comparedWithLabel(periodLabel(previous.full), previous.partial);
   if (pct === null) {
     return (
       <Text variant="label" tone="muted">
@@ -126,11 +132,13 @@ export function InsightsScreen() {
   const load = useCallback(async () => {
     const id = ++seq.current;
     const f = filtersRef.current;
-    const previous = previousPeriod(f.period);
+    // An open period compares with the same elapsed days of the previous one.
+    const compare = comparableWindow(f.period, new Date());
+    const previous = compare ? { full: compare.full, partial: compare.partial } : null;
     try {
       const [cur, prev] = await Promise.all([
         summarize(f),
-        previous ? summarize({ ...f, period: previous }) : Promise.resolve(null),
+        compare ? summarize({ ...f, period: compare.period }) : Promise.resolve(null),
       ]);
       if (id !== seq.current || !mounted.current) return; // a newer request won
       setData({ filters: f, previous, model: buildInsights(cur, prev, f.period) });

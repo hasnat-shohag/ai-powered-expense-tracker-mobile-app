@@ -83,12 +83,9 @@ export async function apiRequest<T = unknown>(
 
   if (res.status === 401) throw new AuthError();
   if (!res.ok) {
+    // The body goes in `.body` only: messages never carry server text.
     const detail = await res.text().catch(() => "");
-    throw new ApiError(
-      `Request to ${path} failed (${res.status}). ${detail}`.trim(),
-      res.status,
-      parseJson(detail),
-    );
+    throw new ApiError(`Request to ${path} failed (${res.status}).`, res.status, parseJson(detail));
   }
   return (await res.json()) as T;
 }

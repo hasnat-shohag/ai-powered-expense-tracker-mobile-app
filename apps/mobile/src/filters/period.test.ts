@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  comparableWindow,
+  comparedWithLabel,
   monthsWithData,
   periodLabel,
   previousPeriod,
@@ -144,5 +146,70 @@ describe("monthsWithData", () => {
   });
   it("empty", () => {
     expect(monthsWithData([])).toEqual([]);
+  });
+});
+
+describe("comparableWindow", () => {
+  const dhaka = (s: string) => new Date(`${s}+06:00`);
+
+  it("day 3 of an open month compares with the first 3 days of the previous month", () => {
+    const c = comparableWindow({ kind: "thisMonth" }, dhaka("2026-12-03T09:00:00"));
+    expect(c).toEqual({ period: { kind: "custom", from: "2026-11-01", to: "2026-11-03" }, partial: true, full: { kind: "month", year: 2026, month: 11 } });
+  });
+
+  it("an explicit month containing now is open too", () => {
+    const c = comparableWindow({ kind: "month", year: 2026, month: 12 }, dhaka("2026-12-03T23:30:00"));
+    expect(c?.period).toEqual({ kind: "custom", from: "2026-11-01", to: "2026-11-03" });
+  });
+
+  it("last day of a 31-day month clamps to the 30-day previous month (full, not partial)", () => {
+    const c = comparableWindow({ kind: "thisMonth" }, dhaka("2026-12-31T22:00:00"));
+    expect(c).toEqual({ period: { kind: "month", year: 2026, month: 11 }, partial: false, full: { kind: "month", year: 2026, month: 11 } });
+  });
+
+  it("last day of a 30-day month compares with the first 30 days of a 31-day month", () => {
+    const c = comparableWindow({ kind: "thisMonth" }, dhaka("2026-11-30T12:00:00"));
+    expect(c?.period).toEqual({ kind: "custom", from: "2026-10-01", to: "2026-10-30" });
+    expect(c?.partial).toBe(true);
+  });
+
+  it("March 31 clamps to all of February", () => {
+    const c = comparableWindow({ kind: "thisMonth" }, dhaka("2027-03-31T12:00:00"));
+    expect(c).toMatchObject({ period: { kind: "month", year: 2027, month: 2 }, partial: false });
+  });
+
+  it("closed periods are unchanged", () => {
+    const now = dhaka("2026-12-03T09:00:00");
+    expect(comparableWindow({ kind: "lastMonth" }, now)).toEqual({
+      period: { kind: "month", year: 2026, month: 10 },
+      partial: false,
+      full: { kind: "month", year: 2026, month: 10 },
+    });
+    expect(comparableWindow({ kind: "month", year: 2026, month: 6 }, now)?.partial).toBe(false);
+  });
+
+  it("rolling windows compare with the full previous window", () => {
+    const now = dhaka("2026-12-03T09:00:00");
+    expect(comparableWindow({ kind: "last7" }, now)).toEqual({
+      period: previousPeriod({ kind: "last7" }, now),
+      partial: false,
+      full: previousPeriod({ kind: "last7" }, now),
+    });
+  });
+
+  it("this year compares with the same elapsed days of last year", () => {
+    const c = comparableWindow({ kind: "thisYear" }, dhaka("2026-02-10T09:00:00"));
+    expect(c?.period).toEqual({ kind: "custom", from: "2025-01-01", to: "2025-02-10" });
+  });
+
+  it("all has no delta", () => {
+    expect(comparableWindow({ kind: "all" }, dhaka("2026-12-03T09:00:00"))).toBeNull();
+  });
+});
+
+describe("comparedWithLabel", () => {
+  it("names the whole period, or the same days when cut short", () => {
+    expect(comparedWithLabel("Nov", false)).toBe("Nov");
+    expect(comparedWithLabel("Nov", true)).toBe("the same days in Nov");
   });
 });

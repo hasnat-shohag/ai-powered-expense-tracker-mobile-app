@@ -15,6 +15,7 @@ export default defineConfig({
       "src/lib/amount.test.ts",
       "src/db/searchSql.test.ts",
       "src/db/migrations.test.ts",
+      "src/drain/partial.test.ts",
       "src/db/mappers.test.ts",
       "src/features/insights/insightsModel.test.ts",
       "src/features/home/homeModel.test.ts",

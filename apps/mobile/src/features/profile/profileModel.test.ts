@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstText, initials, lastSyncedLabel } from "./profileModel";
+import { accountErrorCopy, firstText, initials, lastSyncedLabel } from "./profileModel";
 
 describe("initials", () => {
   it("uses first and last word of the name", () => {
@@ -34,5 +34,14 @@ describe("firstText", () => {
   it("skips empty and literal undefined/null strings", () => {
     expect(firstText(undefined, "", "undefined", " null ", "Rafi")).toBe("Rafi");
     expect(firstText(null, "  ")).toBeNull();
+  });
+});
+
+describe("accountErrorCopy", () => {
+  it("maps status to fixed copy and never shows the server body", () => {
+    expect(accountErrorCopy(401)).toBe("Session rejected. Sign out and back in.");
+    expect(accountErrorCopy(0)).toBe("You are offline. Try again when connected.");
+    expect(accountErrorCopy(500)).toBe("Something went wrong. Try again.");
+    expect(accountErrorCopy(null)).toBe("Something went wrong. Try again.");
   });
 });

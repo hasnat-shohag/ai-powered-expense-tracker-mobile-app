@@ -3,6 +3,7 @@ import { StyleSheet, Switch, View } from "react-native";
 import { ArrowDown, ArrowUp, X } from "lucide-react-native";
 import type { AppSettings } from "@expense/shared";
 import { adminError, getAdminSettings, putAdminSettings } from "../../api/admin";
+import { ApiError } from "../../api/client";
 import { rememberAppConfigFromSettings } from "../../api/appConfig";
 import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";
@@ -25,6 +26,7 @@ import {
   removeAt,
   sameForm,
   settingsPayload,
+  settingsServerErrors,
   type SettingsForm,
   type SettingsFormErrors,
 } from "./adminModel";
@@ -91,7 +93,10 @@ function SettingsEditor({ settings, onSaved }: { settings: AppSettings; onSaved:
       onSaved(next);
       flash("Settings saved");
     } catch (err) {
-      setSaveError(adminError(err).message);
+      const inline =
+        err instanceof ApiError ? settingsServerErrors(err.status, err.body) : {};
+      if (Object.keys(inline).length > 0) setErrors(inline);
+      else setSaveError(adminError(err).message);
     } finally {
       setSaving(false);
     }

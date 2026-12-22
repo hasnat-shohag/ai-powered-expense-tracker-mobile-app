@@ -11,6 +11,8 @@ import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";
 import { DEFAULT_FILTERS, type FilterState } from "../../filters/filters";
 import {
+  comparableWindow,
+  comparedWithLabel,
   currentMonthKey,
   periodLabel,
   previousMonth,
@@ -43,6 +45,8 @@ const MONTH_LONG = [
 type HomeData = {
   month: MonthKey;
   model: HomeModel;
+  /** The baseline is the same elapsed days of the previous month, not all of it. */
+  partialCompare: boolean;
   currency: string;
   count: number;
   recent: Expense[];
@@ -59,15 +63,18 @@ function nextMonth(m: MonthKey): MonthKey {
 async function loadHome(month: MonthKey): Promise<HomeData> {
   const period = monthPeriod(month);
   const spark = sparkPeriod(month);
+  // Month-to-date compares with the same elapsed days of the previous month.
+  const compare = comparableWindow(period, new Date());
   const [current, previous, sparkSummary, recent] = await Promise.all([
     summarize(filtersFor(period)),
-    summarize(filtersFor(monthPeriod(previousMonth(month)))),
+    summarize(filtersFor(compare?.period ?? monthPeriod(previousMonth(month)))),
     summarize(filtersFor(spark.period)),
     searchExpenses(filtersFor(period), RECENT_LIMIT),
   ]);
   return {
     month,
     model: buildHomeModel(current, previous, { summary: sparkSummary, endDay: spark.endDay }),
+    partialCompare: compare?.partial ?? false,
     currency: current.currency,
     count: current.count,
     recent,
@@ -170,7 +177,9 @@ export function HomeScreen() {
   const stale = !!data && !sameMonth(data.month, month);
   const shownName = shown ? MONTH_LONG[shown.month.month - 1]! : monthName;
   const shownIsCurrent = shown ? sameMonth(shown.month, today) : atCurrent;
-  const prevShort = shown ? MONTH_SHORT[previousMonth(shown.month).month - 1]! : "";
+  const prevShort = shown
+    ? comparedWithLabel(MONTH_SHORT[previousMonth(shown.month).month - 1]!, shown.partialCompare)
+    : "";
   const avg = useMemo(
     () => (shown ? avgPerDay(shown.model.total, shown.month) : 0),
     [shown],

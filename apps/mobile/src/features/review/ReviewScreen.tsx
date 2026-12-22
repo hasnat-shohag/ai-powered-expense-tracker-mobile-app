@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
@@ -7,6 +7,7 @@ import { FileQuestion, X } from "lucide-react-native";
 import type { Expense } from "@expense/shared";
 import { distinctCategories } from "../../db/expenses";
 import { saveDraft, type Draft } from "../../drain";
+import { skippedLabel } from "../../drain/partial";
 import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";
 import { useFlash } from "../../navigation/flash";
@@ -68,8 +69,12 @@ export function ReviewScreen({ draft, onDone, canonicalCategories = [] }: Review
   const valid = canSave(items);
   const empty = items.length === 0;
 
+  // Set synchronously before any await: a second tap in the same frame sees
+  // it even though `busy` state has not re-rendered yet.
+  const saving = useRef(false);
   const save = async () => {
-    if (!valid || busy) return;
+    if (!valid || busy || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setSaveError(null);
     try {
@@ -80,10 +85,11 @@ export function ReviewScreen({ draft, onDone, canonicalCategories = [] }: Review
       requestSync();
       flash(`Saved ${clean.length} ${clean.length === 1 ? "expense" : "expenses"}`);
       onDone();
-    } catch (e) {
+    } catch {
       setBusy(false);
-      const m = e instanceof Error ? e.message.trim() : "";
-      setSaveError(m ? `Could not save. ${m}` : "Could not save. Try again.");
+      setSaveError("Could not save. Try again.");
+    } finally {
+      saving.current = false;
     }
   };
 
@@ -100,6 +106,11 @@ export function ReviewScreen({ draft, onDone, canonicalCategories = [] }: Review
             {!empty ? (
               <Text variant="label" tone="muted">
                 Check each one before saving
+              </Text>
+            ) : null}
+            {skippedLabel(draft.skipped ?? 0) ? (
+              <Text variant="label" tone="muted">
+                {skippedLabel(draft.skipped ?? 0)}
               </Text>
             ) : null}
           </View>
