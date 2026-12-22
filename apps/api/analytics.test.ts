@@ -164,6 +164,17 @@ describe("compareRange", () => {
     expect(r.from).toEqual(new Date("2026-10-31T00:00:00+06:00"));
   });
 
+  it("looks back at least 31 days so last month is whole after a short month", () => {
+    for (const [from, to, prevFrom] of [
+      ["2027-02-01T00:00:00+06:00", "2027-03-01T00:00:00+06:00", "2027-01-01T00:00:00+06:00"],
+      ["2026-11-01T00:00:00+06:00", "2026-12-01T00:00:00+06:00", "2026-10-01T00:00:00+06:00"],
+    ] as const) {
+      const r = a.compareRange({ from: new Date(from), to: new Date(to) });
+      const prev = a.clampRange({ from: prevFrom, to: from }, r);
+      expect(prev).toEqual({ from: new Date(prevFrom), to: new Date(from) });
+    }
+  });
+
   it("covers all of last month for a this-month range", () => {
     const r = a.clampRange(
       { from: "2026-11-01T00:00:00+06:00", to: "2026-12-01T00:00:00+06:00" },

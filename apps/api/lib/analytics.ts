@@ -263,11 +263,14 @@ export interface PeriodTotal extends ClampFlags {
 
 /**
  * The window `comparePeriods` may read: the request range extended back by
- * one range length, i.e. [from - (to - from), to). Still bounded, so a
- * baseline older than that stays `outsideRange`.
+ * one range length but at least 31 days, i.e. [from - max(to - from, 31d), to),
+ * so "last month" is whole even after a short selected month (Feb, Nov).
+ * Still bounded, so a baseline older than that stays `outsideRange`.
  */
+const MIN_LOOKBACK_MS = 31 * 24 * 60 * 60 * 1000;
+
 export function compareRange(range: TimeRange): TimeRange {
-  const len = Math.max(range.to.getTime() - range.from.getTime(), 0);
+  const len = Math.max(range.to.getTime() - range.from.getTime(), MIN_LOOKBACK_MS);
   return { from: new Date(range.from.getTime() - len), to: range.to };
 }
 
