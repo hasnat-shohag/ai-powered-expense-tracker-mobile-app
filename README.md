@@ -1,6 +1,6 @@
 # Expense Tracker
 
-A personal, offline-first expense tracker for Android. Capture expenses by **text**, **receipt image**, or **voice**; an LLM turns the raw input into structured rows, you confirm them, and they sync to a Neon (Postgres) database. Built for a single user, side-loaded, with a world-class UI.
+A personal, offline-first expense tracker for Android. Capture expenses by **text**, **receipt image**, or **voice**; an LLM turns the raw input into structured rows, you confirm them, and they sync to a Neon (Postgres) database. Multi-user: each person signs in with Google (Clerk) and sees only their own expenses. Side-loaded APK.
 
 ## Goals
 
@@ -17,8 +17,8 @@ A personal, offline-first expense tracker for Android. Capture expenses by **tex
 ┌─────────────────────────┐         ┌──────────────────────────┐         ┌──────────┐
 │  Expo (React Native)     │  HTTPS  │  Vercel serverless (Node) │         │  Neon    │
 │  apps/mobile             │ ──────► │  apps/api                 │ ──────► │ Postgres │
-│                          │  Bearer │                           │ Drizzle │          │
-│  - SQLite (source of     │  token  │  - POST /parse (LLM)      │         └──────────┘
+│                          │  Clerk  │                           │ Drizzle │          │
+│  - SQLite (source of     │  JWT    │  - POST /parse (LLM)      │         └──────────┘
 │    truth for UI)         │         │  - POST /sync (push/pull) │
 │  - Outbox + pending queue│         │  - Zod validation         │         ┌──────────┐
 │  - FileSystem (images)   │         │  - R2 upload (proxy)      │ ──────► │ Cloudflare│
@@ -27,7 +27,7 @@ A personal, offline-first expense tracker for Android. Capture expenses by **tex
 ```
 
 - **Local SQLite is the source of truth for the UI.** The app always reads/writes locally and stays instant and offline.
-- The backend holds every secret (Neon URL, LLM key, R2 credentials) and is the only thing that talks to third parties.
+- The backend holds every secret (Neon URL, R2 credentials, encrypted LLM provider keys) and is the only thing that talks to third parties.
 - Sync reconciles local SQLite with Neon in the background.
 
 ## Tech Stack
@@ -141,7 +141,7 @@ Saved rows are written to **local SQLite** (source of truth) and create-ops are 
 
 - **Push**: drains the `outbox` (create/update/delete) to Neon.
 - **Pull**: fetches remote rows changed since the last `updated_at` cursor.
-- **Conflict**: last-write-wins by `updated_at` (single user, rare conflicts).
+- **Conflict**: last-write-wins by `updated_at` (per owner; conflicts need the same account on two devices, so they are rare).
 - **Delete**: soft-delete tombstones (`deleted_at`) propagate both ways; old tombstones purged periodically.
 - **Triggers**: app foreground, network regained, debounced after a local mutation, and pull-to-refresh.
 
@@ -211,27 +211,30 @@ expense-tracker-app/
 
 ## Operator steps
 
-Run these in order when shipping a schema change such as the `note` field.
+One release sequence for the `note` field and the Admin settings store. Run it in this order.
 
-1. Run the Postgres migration against Neon **before** deploying the API:
-   ```
-   psql "$DATABASE_URL" -f apps/api/migrations/0002_note_and_settings.sql
-   ```
-2. Deploy the API.
-3. Install the new APK right after. Old APKs still send `merchant` and `description` and lose note edits.
-
-Admin settings store (provider keys managed in the app's Admin area):
-
-4. Generate an encryption key and set it in Vercel as `SETTINGS_ENCRYPTION_KEY` (Production, and Preview if used):
+1. **Encryption key.** Generate a key and set it in Vercel as `SETTINGS_ENCRYPTION_KEY` (Production, and Preview if used):
    ```
    openssl rand -base64 32
    ```
    It must decode to exactly 32 bytes. Keep it safe: stored provider keys cannot be decrypted without it, and rotating it means re-adding every key in Admin.
-5. Re-run the migration file. It now also creates `app_settings` and `provider_keys`, and every statement in it is idempotent, so running it again is safe:
+2. **Migrate Neon.** Run the migration (every statement is idempotent, so a re-run is safe). It adds `note`, backfills it, and creates `app_settings` and `provider_keys`:
    ```
    psql "$DATABASE_URL" -f apps/api/migrations/0002_note_and_settings.sql
    ```
-6. Redeploy the API. `OPENAI_*` env vars are now optional: they are the fallback when no provider key is active in Admin. With neither, parse answers `503 {"error":"llm_not_configured"}`.
+3. **Deploy the API immediately after.** Between steps 2 and 3 the old API's sync fails for a short time. Clients keep their outbox and retry, so nothing is lost. `OPENAI_*` env vars are now optional: they are the fallback when no provider key is active in Admin. With neither, parse and Ask answer `503 {"error":"llm_not_configured"}`.
+4. **Build and install the new APK** (EAS build, then install over the old app). The local SQLite upgrade moves merchant/description into `note`, including captures still waiting in the outbox.
+5. **Admin setup in the app.** Profile → Admin: add a provider key and activate it, then set the parse, vision and chat models.
+
+### Device checklist
+
+Check these on a real Android device after step 4:
+
+- The ৳ glyph renders in Inter (Home total, Insights, Review).
+- Ask: "Compare with last month" on the default range (this month) returns both totals, not "outside the range".
+- Upgrade over the old APK with offline captures still pending: after the upgrade and sync, their notes are kept on the server.
+- Dark and light mode both read correctly.
+- Android keyboard and the tab bar: fields stay visible while typing, and the tab bar does not cover content.
 
 ## Environment / Secrets
 
@@ -273,7 +276,7 @@ Execute in order. Each phase ends in a runnable/verifiable state.
 
 1. **Scaffold** — pnpm + Turborepo workspace; `apps/mobile` (Expo), `apps/api` (Vercel), `packages/shared`. Shared TypeScript config, lint.
 2. **Shared schema** — Zod expense schema + TS types + Drizzle table in `packages/shared`. This is the contract both sides import.
-3. **Backend: DB + auth** — Neon via Drizzle, migrations (`drizzle-kit`), bearer-token middleware. Health check endpoint.
+3. **Backend: DB + auth** — Neon via Drizzle, migrations (`drizzle-kit`), Clerk session-JWT middleware (owner-scoped). Health check endpoint.
 4. **Backend: `/parse`** — LLM client (OpenAI-compatible), prompt (time/tz injection, Bangla+English, array output), Zod validation + retry, R2 proxy upload for images. Vitest coverage.
 5. **Backend: `/sync`** — push outbox ops, pull-by-cursor, last-write-wins, soft-delete. Vitest coverage.
 6. **Design (`/impeccable`)** — visual direction, design system, mockups for all screens + states. Approve before building UI.
@@ -287,7 +290,7 @@ Execute in order. Each phase ends in a runnable/verifiable state.
 
 ## Prerequisites From You
 
-Before build starts, provide: Neon connection string, LLM base URL + key + multimodal model id, R2 credentials (account id, bucket, keys), and choose the bearer token value. Design direction is decided during the `/impeccable` phase.
+Before build starts, provide: Neon connection string, LLM base URL + key + multimodal model id, R2 credentials (account id, bucket, keys), and a Clerk application (secret key + publishable key). Design direction is decided during the `/impeccable` phase.
 
 
 
