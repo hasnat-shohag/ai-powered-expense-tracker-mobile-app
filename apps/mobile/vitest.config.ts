@@ -18,6 +18,8 @@ export default defineConfig({
       "src/db/mappers.test.ts",
       "src/features/insights/slices.test.ts",
       "src/features/home/homeModel.test.ts",
+      "src/features/activity/groupByDay.test.ts",
+      "src/features/activity/customRange.test.ts",
       "src/filters/period.test.ts",
       "src/filters/filters.test.ts",
       "src/design/tokens.test.ts",

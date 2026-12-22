@@ -19,6 +19,7 @@ import {
   type SearchCursor,
 } from "./searchSql";
 import type { FilterState } from "../filters/filters";
+import { monthsWithData } from "../filters/period";
 
 // Re-export the pure query helpers so existing importers (db/index.ts, screens)
 // keep their import path.
@@ -142,6 +143,24 @@ export async function searchExpenses(
   const { sql, args } = buildSearchSql(filters, limit, cursor);
   const rows = await db.getAllAsync<ExpenseRow>(sql, args);
   return rows.map(rowToExpense);
+}
+
+/** Count of active rows matching a FilterState (sort ignored). */
+export async function countExpenses(filters: FilterState): Promise<number> {
+  const db = await getDb();
+  const q = buildSummarySql(filters);
+  const row = await db.getFirstAsync<{ count: number }>(q.totalsSql, q.args);
+  return row?.count ?? 0;
+}
+
+/** Dhaka-local months that hold at least one active expense, newest first. */
+export async function spentMonths(): Promise<MonthKey[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ s: string }>(
+    "SELECT MIN(spent_at) AS s FROM expenses WHERE deleted_at IS NULL " +
+      "GROUP BY strftime('%Y-%m', spent_at, '+6 hours')",
+  );
+  return monthsWithData(rows.map((r) => r.s));
 }
 
 /** Distinct non-empty categories across active rows (for filter chips). */

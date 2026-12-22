@@ -1,14 +1,12 @@
-import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import { MessageCircle } from "lucide-react-native";
 import { HomeScreen } from "../features/home/HomeScreen";
-import { HistoryScreen } from "../screens/history/HistoryScreen";
+import { ActivityScreen } from "../features/activity/ActivityScreen";
 import { SettingsScreen } from "../screens/settings/SettingsScreen";
 import { EmptyState } from "../ui";
 import { useTheme } from "../design/theme";
-import { useReloadToken } from "./reload";
 import { FloatingTabBar } from "./FloatingTabBar";
 import { usePendingCount } from "./usePendingCount";
 import type { TabParams } from "./types";
@@ -16,20 +14,6 @@ import type { TabParams } from "./types";
 const Tab = createBottomTabNavigator<TabParams>();
 
 // Interim wrappers: old screens mapped onto navigation (replaced in Phase 4).
-
-function ActivityRoute() {
-  const nav = useNavigation();
-  const external = useReloadToken();
-  const [reload, setReload] = useState(0);
-  useFocusEffect(useCallback(() => setReload((n) => n + 1), []));
-  return (
-    <HistoryScreen
-      reloadToken={reload + external}
-      onEditExpense={(e) => nav.navigate("Expense", { id: e.id })}
-      onClose={() => nav.navigate("Tabs", { screen: "Home" })}
-    />
-  );
-}
 
 function AskRoute() {
   const { c } = useTheme();
@@ -64,7 +48,7 @@ export function Tabs() {
       screenOptions={{ headerShown: false }}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Activity" component={ActivityRoute} />
+      <Tab.Screen name="Activity" component={ActivityScreen} />
       <Tab.Screen name="Ask" component={AskRoute} />
       <Tab.Screen
         name="Profile"
