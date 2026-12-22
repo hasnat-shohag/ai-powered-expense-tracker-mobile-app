@@ -39,8 +39,13 @@ const h = vi.hoisted(() => {
 vi.mock("./lib/env.js", () => ({ env: () => h.env }));
 vi.mock("./lib/db.js", () => ({ getDb: () => h.db }));
 
-const { getLlmConfig, getAppSettings, clearSettingsCache, DEFAULT_APP_SETTINGS } =
-  await import("./lib/settings.js");
+const {
+  getLlmConfig,
+  getProviderConnection,
+  getAppSettings,
+  clearSettingsCache,
+  DEFAULT_APP_SETTINGS,
+} = await import("./lib/settings.js");
 const { encryptSecret } = await import("./lib/secrets.js");
 
 beforeEach(() => {
@@ -140,6 +145,68 @@ describe("getLlmConfig", () => {
     setEnvLlm();
     h.state.fail = true;
     expect((await getLlmConfig("parse"))?.apiKey).toBe("env-key-123456");
+  });
+});
+
+function activeKeyRow() {
+  return {
+    id: "0190a0a0-0000-7000-8000-000000000001",
+    label: "Main",
+    baseUrl: "https://db.example.com/v1",
+    encryptedKey: encryptSecret("db-key-abcdef"),
+    last4: "cdef",
+    isActive: true,
+    createdAt: new Date(),
+  };
+}
+
+describe("decrypt failure (missing or rotated SETTINGS_ENCRYPTION_KEY)", () => {
+  it("falls back to env OPENAI_* instead of throwing", async () => {
+    setEnvLlm();
+    h.tables.set(providerKeys, [activeKeyRow()]);
+    h.env.SETTINGS_ENCRYPTION_KEY = undefined; // missing
+    expect(await getLlmConfig("parse")).toEqual({
+      baseUrl: "https://env.example.com/v1",
+      apiKey: "env-key-123456",
+      model: "env-model",
+      temperature: 0,
+    });
+    expect(await getProviderConnection()).toEqual({
+      baseUrl: "https://env.example.com/v1",
+      apiKey: "env-key-123456",
+    });
+  });
+
+  it("returns null when the key is rotated and there is no env config", async () => {
+    h.tables.set(providerKeys, [activeKeyRow()]);
+    h.tables.set(appSettings, [{ key: "llm", value: { parseModel: "parse-m" } }]);
+    h.env.SETTINGS_ENCRYPTION_KEY = randomBytes(32).toString("base64"); // rotated
+    expect(await getLlmConfig("parse")).toBeNull();
+    expect(await getProviderConnection()).toBeNull();
+  });
+});
+
+describe("getProviderConnection", () => {
+  it("returns the active key connection even when no model is configured", async () => {
+    h.tables.set(providerKeys, [activeKeyRow()]);
+    expect(await getLlmConfig("parse")).toBeNull();
+    expect(await getProviderConnection()).toEqual({
+      baseUrl: "https://db.example.com/v1",
+      apiKey: "db-key-abcdef",
+    });
+  });
+
+  it("falls back to env base URL + key without needing OPENAI_MODEL", async () => {
+    h.env.OPENAI_BASE_URL = "https://env.example.com/v1";
+    h.env.OPENAI_API_KEY = "env-key-123456";
+    expect(await getProviderConnection()).toEqual({
+      baseUrl: "https://env.example.com/v1",
+      apiKey: "env-key-123456",
+    });
+  });
+
+  it("returns null with neither", async () => {
+    expect(await getProviderConnection()).toBeNull();
   });
 });
 

@@ -278,6 +278,32 @@ describe("POST /api/admin/test", () => {
   });
 });
 
+describe("GET /api/admin/test?models=1", () => {
+  it("lists models with an active key and no model configured anywhere", async () => {
+    h.tables.set(providerKeys, [keyRow()]);
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [{ id: "model-b" }, { id: "model-a" }] }),
+      text: async () => "",
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await call("test", "GET", { query: { models: "1" } });
+    expect(out.code).toBe(200);
+    expect(out.body).toEqual({ models: ["model-a", "model-b"] });
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe(
+      "https://llm.example.com/v1/models",
+    );
+    expect(JSON.stringify(out.body)).not.toContain(RAW_KEY);
+  });
+
+  it("503s when there is no key and no env connection", async () => {
+    const out = await call("test", "GET", { query: { models: "1" } });
+    expect(out.code).toBe(503);
+    expect(out.body).toEqual({ error: "llm_not_configured" });
+  });
+});
+
 describe("GET /api/admin/settings", () => {
   it("returns defaults when nothing is stored", async () => {
     const out = await call("settings", "GET");

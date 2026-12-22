@@ -4,7 +4,7 @@ import {
   type AdminModelsResponse,
   type AdminTestResponse,
 } from "@expense/shared";
-import { clearSettingsCache, getLlmConfig } from "../settings.js";
+import { clearSettingsCache, getLlmConfig, getProviderConnection } from "../settings.js";
 import { chatCompletion, redactSecret, type LlmConfig } from "../llm.js";
 import { badRequest, methodNotAllowed, sendJson } from "../http.js";
 import { queryParam, truncate, type AdminHandler } from "./types.js";
@@ -12,9 +12,9 @@ import { queryParam, truncate, type AdminHandler } from "./types.js";
 const modelsSchema = z.object({ data: z.array(z.object({ id: z.string() })) });
 
 /** Error text safe for the UI: key scrubbed first, then truncated to 200. */
-function safeError(err: unknown, config: LlmConfig | null): string {
+function safeError(err: unknown, conn: { apiKey: string } | null): string {
   const msg = err instanceof Error ? err.message : String(err);
-  return truncate(config ? redactSecret(msg, config.apiKey) : msg);
+  return truncate(conn ? redactSecret(msg, conn.apiKey) : msg);
 }
 
 /**
@@ -62,18 +62,19 @@ export const testHandler: AdminHandler = async (req, res) => {
     if (queryParam(req, "models") !== "1") {
       return sendJson(res, 400, { error: "bad request", detail: "use ?models=1" });
     }
-    const config = await getLlmConfig("parse");
-    if (!config) return sendJson(res, 503, { error: "llm_not_configured" });
+    // No model needed here: the picker is how the admin chooses one.
+    const conn = await getProviderConnection();
+    if (!conn) return sendJson(res, 503, { error: "llm_not_configured" });
     try {
-      const r = await fetch(`${config.baseUrl.replace(/\/$/, "")}/models`, {
-        headers: { authorization: `Bearer ${config.apiKey}` },
+      const r = await fetch(`${conn.baseUrl.replace(/\/$/, "")}/models`, {
+        headers: { authorization: `Bearer ${conn.apiKey}` },
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`);
       const list = modelsSchema.parse(await r.json());
       const body: AdminModelsResponse = { models: list.data.map((m) => m.id).sort() };
       return sendJson(res, 200, body);
     } catch (err) {
-      return sendJson(res, 502, { error: "models_failed", detail: safeError(err, config) });
+      return sendJson(res, 502, { error: "models_failed", detail: safeError(err, conn) });
     }
   }
 

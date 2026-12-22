@@ -8,9 +8,11 @@ BEGIN
              WHERE table_name = 'expenses' AND column_name = 'merchant')
      AND EXISTS (SELECT 1 FROM information_schema.columns
                  WHERE table_name = 'expenses' AND column_name = 'description') THEN
-    EXECUTE $q$UPDATE expenses SET note = trim(concat_ws(' · ', nullif(merchant,''), nullif(description,''))) WHERE note = ''$q$;
+    EXECUTE $q$UPDATE expenses SET note = left(trim(concat_ws(' · ', nullif(merchant,''), nullif(description,''))), 280) WHERE note = ''$q$;
   END IF;
 END $$;
+-- expenseSchema.note is max(280); cap rows from an earlier uncapped run.
+UPDATE expenses SET note = left(note, 280) WHERE length(note) > 280;
 ALTER TABLE expenses DROP COLUMN IF EXISTS merchant, DROP COLUMN IF EXISTS description;
 
 -- Task 5.1: admin settings store + encrypted provider keys.

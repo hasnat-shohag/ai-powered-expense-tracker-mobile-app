@@ -18,9 +18,11 @@ const { appSettings, providerKeys } = dbSchema;
  *
  * - `getAppSettings()` merges stored sections over `DEFAULT_APP_SETTINGS`.
  * - `getLlmConfig(purpose)` resolves the active provider key (decrypted) and
- *   the per-purpose model; with no active key it falls back to env
- *   `OPENAI_*`; with neither it returns null (callers answer 503
- *   `llm_not_configured`). An empty model falls back to env `OPENAI_MODEL`.
+ *   the per-purpose model; with no usable active key (none, or undecryptable)
+ *   it falls back to env `OPENAI_*`; with neither it returns null (callers
+ *   answer 503 `llm_not_configured`). An empty model falls back to env
+ *   `OPENAI_MODEL`.
+ * - `getProviderConnection()` is the same key resolution without a model.
  *
  * Both read one in-module snapshot cached for 60s. Every admin write calls
  * `clearSettingsCache()`. Other warm instances pick changes up within 60s.
@@ -136,25 +138,47 @@ const MODEL_FIELD = {
   chat: "chatModel",
 } as const satisfies Record<LlmPurpose, keyof AppSettings["llm"]>;
 
-export async function getLlmConfig(purpose: LlmPurpose): Promise<LlmConfig | null> {
-  const { settings, activeKey } = await loadSnapshot();
-  const e = env();
-  const model = settings.llm[MODEL_FIELD[purpose]].trim() || e.OPENAI_MODEL || "";
-  const temperature = settings.llm.temperature;
-  if (!model) return null;
+/** Where to reach the LLM provider, without a model. */
+export interface ProviderConnection {
+  baseUrl: string;
+  apiKey: string;
+}
 
+/**
+ * Active provider key (decrypted), else env OPENAI_BASE_URL + OPENAI_API_KEY,
+ * else null. A key that cannot be decrypted (SETTINGS_ENCRYPTION_KEY missing
+ * or rotated) is skipped with a log line, so the env fallback still applies.
+ */
+function resolveConnection(activeKey: ActiveKey | null): ProviderConnection | null {
   if (activeKey) {
-    return {
-      baseUrl: activeKey.baseUrl,
-      apiKey: decryptSecret(activeKey.encryptedKey),
-      model,
-      temperature,
-    };
+    try {
+      return { baseUrl: activeKey.baseUrl, apiKey: decryptSecret(activeKey.encryptedKey) };
+    } catch {
+      // Fixed text on purpose: nothing from the blob or the key is logged.
+      console.error(
+        "[settings] active provider key could not be decrypted (check SETTINGS_ENCRYPTION_KEY); falling back to env",
+      );
+    }
   }
+  const e = env();
   if (e.OPENAI_BASE_URL && e.OPENAI_API_KEY) {
-    return { baseUrl: e.OPENAI_BASE_URL, apiKey: e.OPENAI_API_KEY, model, temperature };
+    return { baseUrl: e.OPENAI_BASE_URL, apiKey: e.OPENAI_API_KEY };
   }
   return null;
+}
+
+/** Provider connection without needing a model (used by the model picker). */
+export async function getProviderConnection(): Promise<ProviderConnection | null> {
+  return resolveConnection((await loadSnapshot()).activeKey);
+}
+
+export async function getLlmConfig(purpose: LlmPurpose): Promise<LlmConfig | null> {
+  const { settings, activeKey } = await loadSnapshot();
+  const model = settings.llm[MODEL_FIELD[purpose]].trim() || env().OPENAI_MODEL || "";
+  if (!model) return null;
+  const conn = resolveConnection(activeKey);
+  if (!conn) return null;
+  return { ...conn, model, temperature: settings.llm.temperature };
 }
 
 /**
