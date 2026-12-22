@@ -6,34 +6,18 @@ import { EXPENSE_COLUMNS } from "./mappers";
  * it loads (and is unit-testable) under Node.
  */
 
-/** Asia/Dhaka is a fixed +06:00 offset (no DST). Display + month math use it. */
-export const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
+import { monthRangeUtc } from "../filters/period";
+import type { MonthKey } from "../filters/period";
 
-/** {year, month} where month is 1–12, interpreted in Asia/Dhaka local time. */
-export interface MonthKey {
-  year: number;
-  month: number;
-}
-
-/** UTC [start, end) instants bounding a Dhaka-local calendar month. */
-export function monthRangeUtc(m: MonthKey): { start: string; end: string } {
-  const startMs = Date.UTC(m.year, m.month - 1, 1) - DHAKA_OFFSET_MS;
-  const endMs = Date.UTC(m.year, m.month, 1) - DHAKA_OFFSET_MS;
-  return { start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString() };
-}
-
-/** The current Dhaka-local calendar month. */
-export function currentMonthKey(now: Date = new Date()): MonthKey {
-  const dhaka = new Date(now.getTime() + DHAKA_OFFSET_MS);
-  return { year: dhaka.getUTCFullYear(), month: dhaka.getUTCMonth() + 1 };
-}
-
-/** The month before `m`, rolling the year at the January boundary. */
-export function previousMonth(m: MonthKey): MonthKey {
-  return m.month === 1
-    ? { year: m.year - 1, month: 12 }
-    : { year: m.year, month: m.month - 1 };
-}
+// Dhaka month math lives in the shared period engine; re-exported so existing
+// imports from this module keep working.
+export {
+  DHAKA_OFFSET_MS,
+  currentMonthKey,
+  monthRangeUtc,
+  previousMonth,
+} from "../filters/period";
+export type { MonthKey } from "../filters/period";
 
 /** Filters for the History screen's search + filter bar. */
 export interface ExpenseFilters {
