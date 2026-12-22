@@ -18,9 +18,12 @@ export type ExpenseListItemProps = {
   /** Show the date instead of the time (amount-sorted lists have no day headers). */
   showDate?: boolean;
   onPress: (e: Expense) => void;
-  onDelete: (e: Expense) => void;
+  /** Swipe-to-delete handler. Omitted → a plain tappable row with no swipe. */
+  onDelete?: (e: Expense) => void;
   /** Called when this row's actions open, so the list can close the previous one. */
   onSwipeOpen?: (row: SwipeableMethods) => void;
+  /** Screen-edge horizontal padding. Off when the row sits inside a padded container. Default true. */
+  inset?: boolean;
 };
 
 const ACTION_W = 88;
@@ -31,6 +34,7 @@ function ExpenseListItemImpl({
   onPress,
   onDelete,
   onSwipeOpen,
+  inset = true,
 }: ExpenseListItemProps) {
   const { c, mode } = useTheme();
   const ref = useRef<SwipeableMethods>(null);
@@ -46,7 +50,7 @@ function ExpenseListItemImpl({
 
   const renderRightActions = () => (
     <Pressable
-      onPress={() => onDelete(e)}
+      onPress={() => onDelete?.(e)}
       accessibilityRole="button"
       accessibilityLabel={`Delete ${title}`}
       style={({ pressed }) => [
@@ -61,6 +65,39 @@ function ExpenseListItemImpl({
     </Pressable>
   );
 
+  const row = (
+    <Pressable
+      onPress={() => onPress(e)}
+      accessibilityRole="button"
+      accessibilityHint="Opens the expense"
+      accessibilityActions={onDelete ? [{ name: "delete", label: "Delete" }] : undefined}
+      onAccessibilityAction={(ev) => {
+        if (ev.nativeEvent.actionName === "delete") onDelete?.(e);
+      }}
+      style={({ pressed }) => [
+        styles.row,
+        !inset && styles.flush,
+        // The fill only matters as a cover over the swipe action.
+        { backgroundColor: onDelete ? c.bg : "transparent", opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <View style={[styles.tile, { backgroundColor: tone.bg }]}>
+        <View style={[styles.dot, { backgroundColor: tone.fg }]} />
+      </View>
+      <View style={styles.main}>
+        <Text variant="body" weight="500" numberOfLines={1}>
+          {title}
+        </Text>
+        <Text variant="caption" tone="muted" numberOfLines={1}>
+          {subtitle}
+        </Text>
+      </View>
+      <Amount value={e.amount} currency={e.currency} variant="body" weight="500" numberOfLines={1} />
+    </Pressable>
+  );
+
+  if (!onDelete) return row;
+
   return (
     <ReanimatedSwipeable
       ref={ref}
@@ -72,34 +109,12 @@ function ExpenseListItemImpl({
         if (ref.current) onSwipeOpen?.(ref.current);
       }}
     >
-      <Pressable
-        onPress={() => onPress(e)}
-        accessibilityRole="button"
-        accessibilityHint="Opens the expense"
-        accessibilityActions={[{ name: "delete", label: "Delete" }]}
-        onAccessibilityAction={(ev) => {
-          if (ev.nativeEvent.actionName === "delete") onDelete(e);
-        }}
-        style={({ pressed }) => [styles.row, { backgroundColor: c.bg, opacity: pressed ? 0.7 : 1 }]}
-      >
-        <View style={[styles.tile, { backgroundColor: tone.bg }]}>
-          <View style={[styles.dot, { backgroundColor: tone.fg }]} />
-        </View>
-        <View style={styles.main}>
-          <Text variant="body" weight="500" numberOfLines={1}>
-            {title}
-          </Text>
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {subtitle}
-          </Text>
-        </View>
-        <Amount value={e.amount} currency={e.currency} variant="body" weight="500" numberOfLines={1} />
-      </Pressable>
+      {row}
     </ReanimatedSwipeable>
   );
 }
 
-/** One Activity row: category tile, title, category · time, amount. Swipe left to delete. */
+/** One expense row: category tile, title, category · time, amount. Swipe left to delete when `onDelete` is set. */
 export const ExpenseListItem = memo(ExpenseListItemImpl);
 
 const styles = StyleSheet.create({
@@ -111,6 +126,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: tokens.space.inset,
     paddingVertical: tokens.space[2],
   },
+  flush: { paddingHorizontal: 0 },
   tile: {
     width: 36,
     height: 36,

@@ -163,6 +163,15 @@ export async function spentMonths(): Promise<MonthKey[]> {
   return monthsWithData(rows.map((r) => r.s));
 }
 
+/** spent_at of the oldest active expense, or null when there are none (Ask "All time"). */
+export async function earliestSpentAt(): Promise<string | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ s: string | null }>(
+    "SELECT MIN(spent_at) AS s FROM expenses WHERE deleted_at IS NULL",
+  );
+  return row?.s ?? null;
+}
+
 /** Distinct non-empty categories across active rows (for filter chips). */
 export async function distinctCategories(): Promise<string[]> {
   const db = await getDb();

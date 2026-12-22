@@ -13,6 +13,7 @@ import { useTheme } from "../design/theme";
 import { tokens } from "../design/tokens";
 import { useReducedMotion } from "../design/useReducedMotion";
 import { Text } from "../ui";
+import { useKeyboardVisible } from "./useKeyboardVisible";
 
 const ICONS: Record<string, LucideIcon> = {
   Home,
@@ -79,6 +80,7 @@ export type FloatingTabBarProps = BottomTabBarProps & {
 export function FloatingTabBar({ state, navigation, pendingCount = 0 }: FloatingTabBarProps) {
   const { c, mode } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboardUp = useKeyboardVisible();
 
   const items = state.routes.map((route, index) => {
     const focused = state.index === index;
@@ -126,6 +128,10 @@ export function FloatingTabBar({ state, navigation, pendingCount = 0 }: Floating
       ) : null}
     </Pressable>
   );
+
+  // Out of the way while typing (Ask composer, Activity search): with Android's
+  // resize mode the bar would otherwise ride up on top of the keyboard.
+  if (keyboardUp) return null;
 
   return (
     <View
