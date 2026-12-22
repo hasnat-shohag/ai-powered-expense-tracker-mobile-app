@@ -76,7 +76,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let lastErr: unknown = null;
     let timedOut = false;
     let failed = 0;
-    for (const capture of captures) {
+    // Captures are independent, so they run concurrently and share the deadline.
+    // Promise.all keeps the groups in request order.
+    const results = captures.map(async (capture): Promise<ParsedGroup> => {
       const groupId = uuidv7();
       let receiptKey: string | null = null;
       try {
@@ -116,15 +118,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           deletedAt: null,
         }));
 
-        groups.push({ clientId: capture.clientId, groupId, receiptKey, expenses });
+        return { clientId: capture.clientId, groupId, receiptKey, expenses };
       } catch (err) {
         failed++;
         lastErr = err;
         const timeout = err instanceof LlmTimeoutError;
         if (timeout) timedOut = true;
-        groups.push({ clientId: capture.clientId, groupId, receiptKey, expenses: [], error: timeout ? "timeout" : "failed" });
+        return { clientId: capture.clientId, groupId, receiptKey, expenses: [], error: timeout ? "timeout" : "failed" };
       }
-    }
+    });
+    groups.push(...(await Promise.all(results)));
 
     if (failed > 0 && (failed === captures.length || !parsed.data.allowPartial)) {
       if (timedOut) res.status(504).json({ error: "parse_timeout" });

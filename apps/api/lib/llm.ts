@@ -262,7 +262,9 @@ export async function chatCompletionWithTools(
       body: JSON.stringify({
         model: config.model,
         messages,
-        temperature: config.temperature,
+        // Some models (e.g. OpenAI reasoning models) reject an explicit 0 with
+        // HTTP 400, so the default is sent by omitting the field.
+        ...(config.temperature > 0 ? { temperature: config.temperature } : {}),
         ...(tools.length > 0
           ? { tools, ...(opts.toolChoice ? { tool_choice: opts.toolChoice } : {}) }
           : {}),

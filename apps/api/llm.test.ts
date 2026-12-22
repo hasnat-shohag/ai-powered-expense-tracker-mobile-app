@@ -113,6 +113,17 @@ describe("systemPrompt options", () => {
 });
 
 describe("chatCompletion", () => {
+  it("omits temperature when it is 0 so reasoning models accept the request", async () => {
+    const { chatCompletion } = await import("./lib/llm.js");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: "ok" } }] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await chatCompletion({ ...CONFIG, temperature: 0 }, [{ role: "user", content: "hi" }]);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).not.toHaveProperty("temperature");
+  });
+
   it("sends the config model + temperature and scrubs the key from errors", async () => {
     const { chatCompletion } = await import("./lib/llm.js");
     const fetchMock = vi.fn(async () => ({

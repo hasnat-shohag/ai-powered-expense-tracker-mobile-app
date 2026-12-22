@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -88,6 +88,7 @@ export function Composer({
 }: ComposerProps) {
   const { c } = useTheme();
   const canSend = text.trim().length > 0;
+  const transcriptRef = useRef<ScrollView>(null);
 
   return (
     <Surface raised radius="lg" padded={false} style={styles.box}>
@@ -96,9 +97,16 @@ export function Composer({
           <Text variant="label" tone="muted" style={styles.listeningLabel}>
             Listening
           </Text>
-          <Text variant="body" tone={transcript ? "default" : "muted"} numberOfLines={4}>
-            {transcript || "Say what you spent, for example lunch 320 cash"}
-          </Text>
+          {/* Long dictation scrolls, so the newest words stay reachable. */}
+          <ScrollView
+            ref={transcriptRef}
+            style={styles.transcript}
+            onContentSizeChange={() => transcriptRef.current?.scrollToEnd()}
+          >
+            <Text variant="body" tone={transcript ? "default" : "muted"}>
+              {transcript || "Say what you spent, for example lunch 320 cash"}
+            </Text>
+          </ScrollView>
         </View>
       ) : (
         <TextInput
@@ -156,6 +164,7 @@ export function Composer({
 
 const styles = StyleSheet.create({
   box: { overflow: "visible" },
+  transcript: { maxHeight: 120 },
   inputArea: {
     minHeight: 56,
     maxHeight: 140,
