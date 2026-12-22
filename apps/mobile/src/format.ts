@@ -5,6 +5,8 @@
  * device's own zone, since every expense is stamped in Dhaka local time.
  */
 
+import type { Expense } from "@expense/shared";
+
 const TAKA = "৳"; // ৳ U+09F3, carried by Noto Sans Bengali
 
 const groupFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -35,4 +37,9 @@ const monthFmt = new Intl.DateTimeFormat("en-US", {
 export function formatMonthLabel(year: number, month: number): string {
   // Noon UTC on the 1st stays inside the target month after the +6h Dhaka shift.
   return monthFmt.format(new Date(Date.UTC(year, month - 1, 1, 12)));
+}
+
+/** The single title rule for an expense: its note, else its category. */
+export function expenseTitle(e: Expense): string {
+  return e.note || e.category;
 }

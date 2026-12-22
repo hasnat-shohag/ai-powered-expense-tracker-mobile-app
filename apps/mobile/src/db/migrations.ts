@@ -52,6 +52,23 @@ export const migrations: string[] = [
     value TEXT NOT NULL
   );
   `,
+  // v2 — merchant + description collapse into one optional `note`. Backfill
+  // joins the non-empty parts with " · " and caps at 280 chars (the shared
+  // schema's max) so no legacy row is ever rejected after the change.
+  `
+  ALTER TABLE expenses ADD COLUMN note TEXT NOT NULL DEFAULT '';
+  UPDATE expenses SET note = substr(
+    trim(
+      CASE
+        WHEN trim(merchant) <> '' AND trim(description) <> '' THEN trim(merchant) || ' · ' || trim(description)
+        WHEN trim(merchant) <> '' THEN trim(merchant)
+        ELSE trim(description)
+      END
+    ), 1, 280)
+  WHERE note = '';
+  ALTER TABLE expenses DROP COLUMN merchant;
+  ALTER TABLE expenses DROP COLUMN description;
+  `,
 ];
 
 /** The schema version this build expects — the count of migrations. */

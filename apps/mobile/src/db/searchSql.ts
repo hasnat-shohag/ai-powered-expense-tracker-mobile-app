@@ -88,9 +88,9 @@ export function buildSearchSql(
   if (filters.search) {
     const needle = `%${filters.search}%`;
     where.push(
-      "(merchant LIKE ? OR description LIKE ? OR category LIKE ? OR raw_input LIKE ?)",
+      "(note LIKE ? OR category LIKE ? OR raw_input LIKE ?)",
     );
-    args.push(needle, needle, needle, needle);
+    args.push(needle, needle, needle);
   }
   if (cursorSpentAt) {
     where.push("spent_at < ?");

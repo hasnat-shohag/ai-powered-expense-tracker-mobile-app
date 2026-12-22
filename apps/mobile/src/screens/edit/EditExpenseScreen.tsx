@@ -42,8 +42,7 @@ export function EditExpenseScreen({
       await editExpense(expense.id, {
         amount: working.amount,
         category: working.category.trim(),
-        merchant: working.merchant.trim(),
-        description: working.description.trim(),
+        note: working.note.trim(),
         paymentMethod: working.paymentMethod,
       });
       onClose();

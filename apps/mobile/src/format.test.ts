@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatDay, formatMonthLabel, formatTaka } from "./format";
+import type { Expense } from "@expense/shared";
+import { expenseTitle, formatDay, formatMonthLabel, formatTaka } from "./format";
 
 describe("formatTaka", () => {
   it("prefixes ৳ and groups thousands, Western style", () => {
@@ -31,5 +32,15 @@ describe("formatMonthLabel", () => {
     expect(formatMonthLabel(2026, 9)).toBe("September 2026");
     expect(formatMonthLabel(2026, 1)).toBe("January 2026");
     expect(formatMonthLabel(2025, 12)).toBe("December 2025");
+  });
+});
+
+describe("expenseTitle", () => {
+  const base = { category: "Food", note: "" } as Expense;
+  it("uses the note when present", () => {
+    expect(expenseTitle({ ...base, note: "Lunch at Star" })).toBe("Lunch at Star");
+  });
+  it("falls back to the category", () => {
+    expect(expenseTitle(base)).toBe("Food");
   });
 });

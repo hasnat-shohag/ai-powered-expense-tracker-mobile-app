@@ -7,8 +7,6 @@ export interface ExpenseRow {
   amount: number;
   currency: string;
   category: string;
-  merchant: string;
-  description: string;
   payment_method: string | null;
   source: string;
   raw_input: string;
@@ -17,6 +15,7 @@ export interface ExpenseRow {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  note: string;
 }
 
 /** Map a raw SQLite row to the shared camelCase Expense. */
@@ -27,8 +26,7 @@ export function rowToExpense(r: ExpenseRow): Expense {
     amount: r.amount,
     currency: r.currency,
     category: r.category,
-    merchant: r.merchant,
-    description: r.description,
+    note: r.note,
     paymentMethod: r.payment_method,
     source: r.source as Expense["source"],
     rawInput: r.raw_input,
@@ -48,8 +46,7 @@ export function expenseToBindings(e: Expense): (string | number | null)[] {
     e.amount,
     e.currency,
     e.category,
-    e.merchant,
-    e.description,
+    e.note,
     e.paymentMethod,
     e.source,
     e.rawInput,
@@ -62,7 +59,7 @@ export function expenseToBindings(e: Expense): (string | number | null)[] {
 }
 
 export const EXPENSE_COLUMNS =
-  "id, group_id, amount, currency, category, merchant, description, " +
+  "id, group_id, amount, currency, category, note, " +
   "payment_method, source, raw_input, receipt_key, spent_at, created_at, " +
   "updated_at, deleted_at";
 

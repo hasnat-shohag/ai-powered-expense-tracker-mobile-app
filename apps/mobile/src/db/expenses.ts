@@ -35,8 +35,7 @@ export type ExpensePatch = Partial<
     | "amount"
     | "currency"
     | "category"
-    | "merchant"
-    | "description"
+    | "note"
     | "paymentMethod"
     | "spentAt"
   >

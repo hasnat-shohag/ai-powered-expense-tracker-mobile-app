@@ -32,12 +32,12 @@ describe("buildSearchSql", () => {
     expect(args).toEqual([10]);
   });
 
-  it("expands a free-text search across four columns", () => {
+  it("expands a free-text search across three columns", () => {
     const { sql, args } = buildSearchSql({ search: "cafe" }, 10);
     expect(sql).toContain(
-      "(merchant LIKE ? OR description LIKE ? OR category LIKE ? OR raw_input LIKE ?)",
+      "(note LIKE ? OR category LIKE ? OR raw_input LIKE ?)",
     );
-    expect(args).toEqual(["%cafe%", "%cafe%", "%cafe%", "%cafe%", 10]);
+    expect(args).toEqual(["%cafe%", "%cafe%", "%cafe%", 10]);
   });
 
   it("appends a keyset cursor before the limit", () => {

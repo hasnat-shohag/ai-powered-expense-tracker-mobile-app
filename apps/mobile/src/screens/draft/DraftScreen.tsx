@@ -55,8 +55,7 @@ export function DraftScreen({
       const clean = items.map((x) => ({
         ...x,
         category: x.category.trim(),
-        merchant: x.merchant.trim(),
-        description: x.description.trim(),
+        note: x.note.trim(),
       }));
       await saveDraft(clean, draft);
       onSaved();

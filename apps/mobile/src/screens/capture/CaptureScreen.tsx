@@ -163,7 +163,7 @@ export function CaptureScreen({
     lastShownRef.current = "";
     setTranscript("");
     // Preview the transcript into the "Type it" field rather than queuing it
-    // raw: the recognizer mishears amounts and merchant names, so the user
+    // raw: the recognizer mishears amounts and names, so the user
     // gets to correct it and add it like any typed capture.
     if (said) setText((prev) => (prev.trim() ? `${prev.trim()} ${said}` : said));
   });

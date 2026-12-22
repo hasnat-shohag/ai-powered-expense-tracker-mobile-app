@@ -2,12 +2,12 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Expense } from "@expense/shared";
 import { colors, radius, tabular, type } from "../../theme";
 import { pairFor } from "../../theme";
-import { formatDay, formatTaka } from "../../format";
+import { expenseTitle, formatDay, formatTaka } from "../../format";
 import { CategoryIcon } from "../../ui/icons";
 
 /**
  * Expense Row (signature): a circular category tile (38px, tint fill, category-
- * ink stroke icon) · a middle block (merchant name + date·category sub-line) ·
+ * ink stroke icon) · a middle block (note or category + date·category sub-line) ·
  * a right-aligned tabular amount. Rows share one card and divide by hairline —
  * the divider is applied by the parent, not here.
  */
@@ -19,7 +19,7 @@ export function ExpenseRow({
   onPress?: (e: Expense) => void;
 }) {
   const pair = pairFor(expense.category);
-  const title = expense.merchant || expense.description || expense.category;
+  const title = expenseTitle(expense);
 
   return (
     <Pressable
