@@ -63,7 +63,7 @@ export async function createExpenses(rows: Expense[]): Promise<void> {
 }
 
 /** Fetch one expense by id (including a tombstoned row), or null. */
-async function getExpense(id: string): Promise<Expense | null> {
+export async function getExpenseById(id: string): Promise<Expense | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<ExpenseRow>(
     `SELECT ${EXPENSE_COLUMNS} FROM expenses WHERE id = ?`,
@@ -81,7 +81,7 @@ export async function updateExpense(
   patch: ExpensePatch,
 ): Promise<Expense | null> {
   const db = await getDb();
-  const existing = await getExpense(id);
+  const existing = await getExpenseById(id);
   if (!existing) return null;
   const updated: Expense = { ...existing, ...patch, updatedAt: nowIso() };
   await db.withTransactionAsync(async () => {
@@ -97,7 +97,7 @@ export async function updateExpense(
  */
 export async function softDeleteExpense(id: string): Promise<void> {
   const db = await getDb();
-  const existing = await getExpense(id);
+  const existing = await getExpenseById(id);
   if (!existing || existing.deletedAt) return;
   const ts = nowIso();
   const tombstoned: Expense = { ...existing, deletedAt: ts, updatedAt: ts };
