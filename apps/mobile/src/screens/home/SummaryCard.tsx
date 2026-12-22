@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fonts, radius, space, tabular, type } from "../../theme";
 import { formatTaka } from "../../format";
 import { CategoryDonut } from "./CategoryDonut";
-import type { CategorySlice } from "./slices";
+import type { CategorySlice } from "../../features/insights/slices";
 
 export type { CategorySlice };
 

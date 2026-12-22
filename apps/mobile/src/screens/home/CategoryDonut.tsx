@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Animated } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { colors } from "../../theme";
-import type { DonutSegment } from "./slices";
+import type { DonutSegment } from "../../features/insights/slices";
 
 export type { DonutSegment };
 

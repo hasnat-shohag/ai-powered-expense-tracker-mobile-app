@@ -12,6 +12,7 @@ import { Home, MessageCircle, Plus, Receipt, User, type LucideIcon } from "lucid
 import { useTheme } from "../design/theme";
 import { tokens } from "../design/tokens";
 import { useReducedMotion } from "../design/useReducedMotion";
+import { Text } from "../ui";
 
 const ICONS: Record<string, LucideIcon> = {
   Home,
@@ -69,9 +70,14 @@ function TabButton({
   );
 }
 
+export type FloatingTabBarProps = BottomTabBarProps & {
+  /** Captures waiting to be parsed; shown as a pill on +, hidden at 0. */
+  pendingCount?: number;
+};
+
 /** Floating pill tab bar: Home, Activity, [+], Ask, Profile. */
-export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
-  const { c } = useTheme();
+export function FloatingTabBar({ state, navigation, pendingCount = 0 }: FloatingTabBarProps) {
+  const { c, mode } = useTheme();
   const insets = useSafeAreaInsets();
 
   const items = state.routes.map((route, index) => {
@@ -97,7 +103,9 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
     <Pressable
       key="plus"
       accessibilityRole="button"
-      accessibilityLabel="Add expense"
+      accessibilityLabel={
+        pendingCount > 0 ? `Add expense, ${pendingCount} waiting` : "Add expense"
+      }
       onPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         navigation.getParent()?.navigate("Capture" as never);
@@ -105,6 +113,17 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
       style={[styles.plus, { backgroundColor: c.accent }]}
     >
       <Plus size={26} strokeWidth={2} color={c.onAccent} />
+      {pendingCount > 0 ? (
+        <View
+          style={[styles.badge, { backgroundColor: c.text, borderColor: c.surfaceRaised }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Text variant="caption" weight="600" color={c.bg} tabular>
+            {pendingCount > 99 ? "99+" : pendingCount}
+          </Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 
@@ -113,7 +132,17 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
       pointerEvents="box-none"
       style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 12) }]}
     >
-      <View style={[styles.bar, { backgroundColor: c.surfaceRaised, borderColor: c.line }]}>
+      <View
+        style={[
+          styles.bar,
+          {
+            backgroundColor: c.surfaceRaised,
+            borderColor: c.line,
+            // Near-black in both modes (bg is near-black in dark, text in light).
+            shadowColor: mode === "dark" ? c.bg : c.text,
+          },
+        ]}
+      >
         {items.slice(0, 2)}
         {plus}
         {items.slice(2)}
@@ -138,7 +167,6 @@ const styles = StyleSheet.create({
     borderRadius: tokens.radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     elevation: 8,
-    shadowColor: "#000",
     shadowOpacity: 0.18,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
@@ -149,6 +177,18 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: -6,
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 6,
+    borderRadius: 11,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
   },
