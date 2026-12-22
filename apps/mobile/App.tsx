@@ -9,7 +9,7 @@ import {
   useAuth,
 } from "@clerk/clerk-expo";
 import type { Expense } from "@expense/shared";
-import { useAppFonts } from "./src/theme/fonts";
+import { useAppFonts } from "./src/design/fonts";
 import { colors } from "./src/theme";
 import { HomeScreen } from "./src/screens/home/HomeScreen";
 import { CaptureScreen } from "./src/screens/capture/CaptureScreen";

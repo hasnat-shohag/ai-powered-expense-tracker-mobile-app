@@ -19,6 +19,8 @@ export default defineConfig({
       "src/screens/home/slices.test.ts",
       "src/filters/period.test.ts",
       "src/filters/filters.test.ts",
+      "src/design/tokens.test.ts",
+      "src/design/categoryColor.test.ts",
     ],
     environment: "node",
   },
