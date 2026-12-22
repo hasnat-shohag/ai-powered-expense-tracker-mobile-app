@@ -25,6 +25,7 @@ export default defineConfig({
       "src/design/tokens.test.ts",
       "src/design/categoryColor.test.ts",
       "src/features/review/draftModel.test.ts",
+      "src/features/expense/expenseModel.test.ts",
       "src/features/capture/captureModel.test.ts",
     ],
     environment: "node",

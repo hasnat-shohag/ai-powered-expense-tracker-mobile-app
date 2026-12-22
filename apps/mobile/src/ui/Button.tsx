@@ -12,7 +12,7 @@ import { useTheme } from "../design/theme";
 import { tokens, type ColorSet, type Mode } from "../design/tokens";
 import { Text } from "./Text";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "dangerGhost";
 
 export type ButtonProps = {
   label: string;
@@ -39,6 +39,8 @@ function palette(c: ColorSet, mode: Mode, v: ButtonVariant): Palette {
       return { bg: c.surfaceRaised, fg: c.text, border: c.line };
     case "ghost":
       return { bg: "transparent", fg: c.text, border: "transparent" };
+    case "dangerGhost":
+      return { bg: "transparent", fg: c.negative, border: "transparent" };
     case "danger":
       // Dark text on the light coral (dark mode); white-ish text on brick (light).
       return { bg: c.negative, fg: mode === "dark" ? c.onAccent : c.surface, border: c.negative };

@@ -1,21 +1,18 @@
-import { useEffect } from "react";
+import { useCallback } from "react";
 import { View } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import type { Expense } from "@expense/shared";
 import { Construction } from "lucide-react-native";
-import { useState } from "react";
 import { CaptureScreen } from "../features/capture/CaptureScreen";
 import { ReviewScreen } from "../features/review/ReviewScreen";
-import { EditExpenseScreen } from "../screens/edit/EditExpenseScreen";
+import { ExpenseSheet } from "../features/expense/ExpenseSheet";
 import { InsightsScreen } from "../screens/insights/InsightsScreen";
 import { AccountScreen } from "../screens/account/AccountScreen";
 import { SubscriptionScreen } from "../screens/subscription/SubscriptionScreen";
 import { Gallery } from "../features/dev/Gallery";
-import { getExpenseById } from "../db/expenses";
 import { useTheme } from "../design/theme";
-import { EmptyState, Skeleton } from "../ui";
+import { EmptyState } from "../ui";
 import { Tabs } from "./Tabs";
 import type { RootParams } from "./types";
 
@@ -38,39 +35,8 @@ function ReviewRoute({ navigation, route }: Props<"Review">) {
 }
 
 function ExpenseRoute({ navigation, route }: Props<"Expense">) {
-  const { c } = useTheme();
-  const [expense, setExpense] = useState<Expense | null>(null);
-  const [missing, setMissing] = useState(false);
-  const { id } = route.params;
-
-  useEffect(() => {
-    let alive = true;
-    getExpenseById(id)
-      .then((e) => {
-        if (!alive) return;
-        if (e && !e.deletedAt) setExpense(e);
-        else setMissing(true);
-      })
-      .catch(() => alive && setMissing(true));
-    return () => {
-      alive = false;
-    };
-  }, [id]);
-
-  useEffect(() => {
-    if (missing) navigation.goBack();
-  }, [missing, navigation]);
-
-  if (!expense) {
-    return (
-      <View style={{ flex: 1, backgroundColor: c.bg, padding: 20, gap: 12, paddingTop: 48 }}>
-        <Skeleton height={32} width="50%" />
-        <Skeleton height={56} />
-        <Skeleton height={56} />
-      </View>
-    );
-  }
-  return <EditExpenseScreen expense={expense} onClose={() => navigation.goBack()} />;
+  const close = useCallback(() => navigation.goBack(), [navigation]);
+  return <ExpenseSheet id={route.params.id} onClose={close} />;
 }
 
 function InsightsRoute({ navigation }: Props<"Insights">) {
