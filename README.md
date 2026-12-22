@@ -5,7 +5,7 @@ A personal, offline-first expense tracker for Android. Capture expenses by **tex
 ## Goals
 
 - Frictionless capture: type it, photograph a receipt, or speak it.
-- LLM extraction into structured expense rows (amount, merchant, category, date, payment method).
+- LLM extraction into structured expense rows (amount, category, date, optional note, payment method).
 - You review an editable draft before anything is saved — the LLM is never trusted blindly.
 - Fully offline-first: capture and manage expenses with no network; everything syncs later.
 - Secrets never live in the app. All LLM and database access goes through a thin backend.
@@ -61,8 +61,7 @@ Neon Postgres, defined in `packages/shared` via Drizzle. Local SQLite mirrors th
 | `amount` | numeric | |
 | `currency` | text | Default `BDT`, no FX conversion |
 | `category` | text | LLM chooses freely (not an enum) |
-| `merchant` | text | Original text preserved |
-| `description` | text | |
+| `note` | text NULL | Optional, max 280 chars. Replaces the old `merchant` + `description` columns |
 | `payment_method` | text NULL | LLM extracts when mentioned (cash/bKash/card/bank) |
 | `source` | text | `text` \| `image` \| `voice` |
 | `raw_input` | text | Original input, kept for later re-parse |
@@ -209,6 +208,17 @@ expense-tracker-app/
 ├─ pnpm-workspace.yaml
 └─ README.md
 ```
+
+## Operator steps
+
+Run these in order when shipping a schema change such as the `note` field.
+
+1. Run the Postgres migration against Neon **before** deploying the API:
+   ```
+   psql "$DATABASE_URL" -f apps/api/migrations/0002_note_and_settings.sql
+   ```
+2. Deploy the API.
+3. Install the new APK right after. Old APKs still send `merchant` and `description` and lose note edits.
 
 ## Environment / Secrets
 

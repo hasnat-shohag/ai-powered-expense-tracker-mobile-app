@@ -34,9 +34,9 @@ Three low-friction capture modes (text, receipt image, on-device voice) feeding 
 
 - Offline-first: capture and CRUD work with no network; parse and sync require connectivity. A pending-count badge shows unparsed captures.
 - Parse output is an **array** of expenses (a receipt with N line items → N rows sharing one `group_id`).
-- Expense fields: amount, currency (default **BDT**, per-row, no FX conversion), category (LLM free-form text, not an enum), merchant, description, payment_method (nullable — cash/bKash/card/bank), source (text|image|voice), spent_at, receipt image (image-source rows).
+- Expense fields: amount, currency (default **BDT**, per-row, no FX conversion), category (LLM free-form text, not an enum), note (optional, max 280 chars; replaces the old merchant + description), payment_method (optional — cash/bKash/card/bank; hidden in the UI when empty), source (text|image|voice), spent_at, receipt image (image-source rows). `raw_input` and `receipt_key` are stored but never shown as fields.
 - Sync: last-write-wins by `updated_at`; soft-delete tombstones; client-generated uuidv7 ids.
-- Auth: single static bearer token; no multi-user, no accounts.
+- Auth: Clerk per-user sign-in (Google OAuth); each request carries a Clerk session JWT and all data is scoped to that user. Admins are the Clerk user ids listed in `ADMIN_CLERK_USER_IDS`. An in-app Admin area (planned, not yet shipped) will manage LLM settings and API keys.
 - Distribution: side-loaded APK, single device.
 
 ## Brand Commitments
