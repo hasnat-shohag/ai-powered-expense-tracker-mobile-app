@@ -1,0 +1,229 @@
+import { and, desc, ilike, or, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import { db as dbSchema, type Expense } from "@expense/shared";
+import { getDb } from "./db.js";
+import { expenseConditions, rowToExpense } from "./expenseQuery.js";
+
+const { expenses } = dbSchema;
+
+/**
+ * Fixed, owner-scoped analytics queries behind the Ask chat's tools. The model
+ * never writes SQL: it only picks one of these functions and supplies
+ * zod-validated arguments. Every query
+ *   - filters `owner_id = $ownerId` and `deleted_at IS NULL` (via the shared
+ *     `expenseConditions`), and
+ *   - is clamped to the request range: tool-supplied `from`/`to` can narrow
+ *     the window, never widen it (`clampRange`).
+ * A window that ends up empty returns zero totals / empty lists, not errors.
+ */
+
+export interface TimeRange {
+  from: Date;
+  to: Date;
+}
+
+export const MAX_TOOL_ROWS = 10;
+export const MAX_BARS = 12;
+export const DEFAULT_TZ = "Asia/Dhaka";
+
+const iso = z.string().datetime({ offset: true });
+const windowArgs = { from: iso.optional(), to: iso.optional() };
+/** Any requested limit is clamped to 1..10 (default 5) rather than rejected. */
+const limit = z.coerce
+  .number()
+  .int()
+  .optional()
+  .transform((n) => Math.min(Math.max(n ?? 5, 1), MAX_TOOL_ROWS));
+
+export const totalSpendArgs = z.object({ ...windowArgs, category: z.string().trim().min(1).max(80).optional() });
+export const breakdownArgs = z.object({
+  ...windowArgs,
+  by: z.enum(["category", "paymentMethod", "day", "week", "month"]),
+});
+export const topExpensesArgs = z.object({ ...windowArgs, limit, category: z.string().trim().min(1).max(80).optional() });
+export const searchExpensesArgs = z.object({ ...windowArgs, query: z.string().trim().min(1).max(100), limit });
+export const comparePeriodsArgs = z.object({ aFrom: iso, aTo: iso, bFrom: iso, bTo: iso });
+
+export type TotalSpendArgs = z.input<typeof totalSpendArgs>;
+export type BreakdownArgs = z.input<typeof breakdownArgs>;
+export type TopExpensesArgs = z.input<typeof topExpensesArgs>;
+export type SearchExpensesArgs = z.input<typeof searchExpensesArgs>;
+export type ComparePeriodsArgs = z.input<typeof comparePeriodsArgs>;
+
+/**
+ * Narrow `args` to the request `range`. Missing ends default to the range; a
+ * window entirely outside it collapses to an empty range (from === to).
+ */
+export function clampRange(
+  args: { from?: string | Date; to?: string | Date },
+  range: TimeRange,
+): TimeRange {
+  const ms = (v: string | Date | undefined, fallback: Date) => {
+    const t = v === undefined ? NaN : new Date(v).getTime();
+    return Number.isFinite(t) ? t : fallback.getTime();
+  };
+  const from = Math.max(ms(args.from, range.from), range.from.getTime());
+  const to = Math.min(ms(args.to, range.to), range.to.getTime());
+  return { from: new Date(Math.min(from, to)), to: new Date(to) };
+}
+
+const isEmpty = (r: TimeRange) => r.from.getTime() >= r.to.getTime();
+
+/** Escape LIKE/ILIKE wildcards so user text matches literally (backslash is PG's default escape). */
+export function escapeLike(s: string): string {
+  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/** Owner + tombstone + clamped-range conditions, plus optional extras. */
+function scoped(ownerId: string, r: TimeRange, category?: string): SQL[] {
+  return expenseConditions(
+    ownerId,
+    { from: r.from.toISOString(), to: r.to.toISOString(), category, limit: 1 },
+    DEFAULT_TZ, // unused without `month`
+  );
+}
+
+const num = (v: unknown): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+};
+
+// ---- Query builders (unexecuted, so tests can assert on .toSQL()) ----------
+
+export function totalSpendQuery(ownerId: string, range: TimeRange, args: TotalSpendArgs) {
+  const r = clampRange(args, range);
+  return getDb()
+    .select({
+      total: sql<string | null>`coalesce(sum(${expenses.amount}), 0)`,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(expenses)
+    .where(and(...scoped(ownerId, r, args.category)));
+}
+
+const TRUNC = { day: "day", week: "week", month: "month" } as const;
+
+export function breakdownQuery(
+  ownerId: string,
+  range: TimeRange,
+  args: BreakdownArgs,
+  tz: string = DEFAULT_TZ,
+) {
+  const r = clampRange(args, range);
+  let key: SQL<string>;
+  if (args.by === "category") {
+    key = sql<string>`${expenses.category}`;
+  } else if (args.by === "paymentMethod") {
+    key = sql<string>`coalesce(${expenses.paymentMethod}, 'unknown')`;
+  } else {
+    // Unit comes from a fixed whitelist; tz is a bind param. Buckets are local.
+    const unit = sql.raw(`'${TRUNC[args.by]}'`);
+    const fmt = sql.raw(args.by === "month" ? "'YYYY-MM'" : "'YYYY-MM-DD'");
+    key = sql<string>`to_char(date_trunc(${unit}, ${expenses.spentAt} AT TIME ZONE ${tz}), ${fmt})`;
+  }
+  return (
+    getDb()
+      .select({ key, total: sql<string>`coalesce(sum(${expenses.amount}), 0)` })
+      .from(expenses)
+      .where(and(...scoped(ownerId, r)))
+      // Ordinal: a repeated tz bind param would not match the SELECT expression.
+      .groupBy(sql`1`)
+      .orderBy(desc(sql`sum(${expenses.amount})`))
+      .limit(MAX_BARS)
+  );
+}
+
+export function topExpensesQuery(ownerId: string, range: TimeRange, args: TopExpensesArgs) {
+  const r = clampRange(args, range);
+  return getDb()
+    .select()
+    .from(expenses)
+    .where(and(...scoped(ownerId, r, args.category)))
+    .orderBy(desc(expenses.amount), desc(expenses.spentAt))
+    .limit(limit.parse(args.limit));
+}
+
+export function searchExpensesQuery(ownerId: string, range: TimeRange, args: SearchExpensesArgs) {
+  const r = clampRange(args, range);
+  const needle = `%${escapeLike(args.query.trim())}%`;
+  const match = or(ilike(expenses.note, needle), ilike(expenses.category, needle))!;
+  return getDb()
+    .select()
+    .from(expenses)
+    .where(and(...scoped(ownerId, r), match))
+    .orderBy(desc(expenses.spentAt))
+    .limit(limit.parse(args.limit));
+}
+
+// ---- Tools ----------------------------------------------------------------
+
+export async function totalSpend(
+  ownerId: string,
+  range: TimeRange,
+  args: TotalSpendArgs,
+): Promise<{ total: number; count: number }> {
+  if (isEmpty(clampRange(args, range))) return { total: 0, count: 0 };
+  const rows = await totalSpendQuery(ownerId, range, args);
+  return { total: num(rows[0]?.total), count: num(rows[0]?.count) };
+}
+
+export async function breakdown(
+  ownerId: string,
+  range: TimeRange,
+  args: BreakdownArgs,
+  tz: string = DEFAULT_TZ,
+): Promise<{ key: string; total: number }[]> {
+  if (isEmpty(clampRange(args, range))) return [];
+  const rows = await breakdownQuery(ownerId, range, args, tz);
+  return rows
+    .map((r) => ({ key: String(r.key ?? "unknown"), total: num(r.total) }))
+    .sort((x, y) => y.total - x.total)
+    .slice(0, MAX_BARS);
+}
+
+export async function topExpenses(
+  ownerId: string,
+  range: TimeRange,
+  args: TopExpensesArgs,
+): Promise<Expense[]> {
+  if (isEmpty(clampRange(args, range))) return [];
+  const rows = await topExpensesQuery(ownerId, range, args);
+  return rows.slice(0, MAX_TOOL_ROWS).map(rowToExpense);
+}
+
+export async function searchExpenses(
+  ownerId: string,
+  range: TimeRange,
+  args: SearchExpensesArgs,
+): Promise<Expense[]> {
+  if (isEmpty(clampRange(args, range))) return [];
+  const rows = await searchExpensesQuery(ownerId, range, args);
+  return rows.slice(0, MAX_TOOL_ROWS).map(rowToExpense);
+}
+
+export interface PeriodTotal {
+  from: string;
+  to: string;
+  total: number;
+  count: number;
+}
+
+/**
+ * Totals for period A and baseline B (each clamped to the range) and A's
+ * change vs B in percent (one decimal); null when B is zero.
+ */
+export async function comparePeriods(
+  ownerId: string,
+  range: TimeRange,
+  args: ComparePeriodsArgs,
+): Promise<{ a: PeriodTotal; b: PeriodTotal; deltaPct: number | null }> {
+  const period = async (from: string, to: string): Promise<PeriodTotal> => {
+    const r = clampRange({ from, to }, range);
+    const t = await totalSpend(ownerId, r, {});
+    return { from: r.from.toISOString(), to: r.to.toISOString(), ...t };
+  };
+  const a = await period(args.aFrom, args.aTo);
+  const b = await period(args.bFrom, args.bTo);
+  const deltaPct = b.total === 0 ? null : Math.round(((a.total - b.total) / b.total) * 1000) / 10;
+  return { a, b, deltaPct };
+}

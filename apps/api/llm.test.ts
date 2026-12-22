@@ -131,3 +131,49 @@ describe("chatCompletion", () => {
     expect(body).toMatchObject({ model: "vision-model", temperature: 0.4 });
   });
 });
+
+describe("chatCompletionWithTools", () => {
+  it("sends tools and returns tool calls with null content as an empty string", async () => {
+    const { chatCompletionWithTools } = await import("./lib/llm.js");
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: null,
+              tool_calls: [
+                { id: "c1", type: "function", function: { name: "totalSpend", arguments: "{}" } },
+              ],
+            },
+          },
+        ],
+      }),
+      text: async () => "",
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const tools = [
+      {
+        type: "function" as const,
+        function: { name: "totalSpend", description: "d", parameters: { type: "object", properties: {} } },
+      },
+    ];
+    const out = await chatCompletionWithTools(CONFIG, [{ role: "user", content: "hi" }], tools);
+    expect(out).toEqual({ content: "", toolCalls: [{ id: "c1", name: "totalSpend", arguments: "{}" }] });
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(body.tools).toEqual(tools);
+  });
+
+  it("scrubs the key from provider errors", async () => {
+    const { chatCompletionWithTools } = await import("./lib/llm.js");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}), text: async () => `oops ${CONFIG.apiKey}` })),
+    );
+    const err = await chatCompletionWithTools(CONFIG, [{ role: "user", content: "hi" }], []).catch(
+      (e: Error) => e,
+    );
+    expect(String(err)).not.toContain(CONFIG.apiKey);
+  });
+});

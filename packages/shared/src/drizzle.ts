@@ -91,6 +91,8 @@ export const users = pgTable("users", {
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" })
     .notNull()
     .defaultNow(),
+  // Per-user usage counters. Ask: `{ askDay: "YYYY-MM-DD" (Dhaka), askCount }`.
+  usage: jsonb("usage").notNull().default({}),
 });
 
 export type UserRow = typeof users.$inferSelect;

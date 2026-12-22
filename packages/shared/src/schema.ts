@@ -394,3 +394,43 @@ export type AdminUser = z.infer<typeof adminUserSchema>;
 /** GET /admin/users response. */
 export const adminUserListResponseSchema = z.object({ users: z.array(adminUserSchema) });
 export type AdminUserListResponse = z.infer<typeof adminUserListResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Ask (chat over the user's own data). The server answers only from fixed,
+// owner-scoped query tools clamped to `range`; blocks are the tool results.
+// ---------------------------------------------------------------------------
+
+/** POST /chat request body. */
+export const chatRequestSchema = z.object({
+  messages: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(2000) }))
+    .min(1)
+    .max(20),
+  range: z.object({
+    from: z.string().datetime({ offset: true }),
+    to: z.string().datetime({ offset: true }),
+  }),
+});
+export type ChatRequest = z.infer<typeof chatRequestSchema>;
+
+/** One structured result rendered under the reply. */
+export const chatBlockSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("metric"),
+    label: z.string(),
+    value: z.number(),
+    currency: z.string(),
+    deltaPct: z.number().nullable(),
+  }),
+  z.object({
+    type: z.literal("bars"),
+    title: z.string(),
+    items: z.array(z.object({ key: z.string(), total: z.number() })),
+  }),
+  z.object({ type: z.literal("expenses"), items: z.array(expenseSchema).max(10) }),
+]);
+export type ChatBlock = z.infer<typeof chatBlockSchema>;
+
+/** POST /chat response body. */
+export const chatResponseSchema = z.object({ reply: z.string(), blocks: z.array(chatBlockSchema) });
+export type ChatResponse = z.infer<typeof chatResponseSchema>;

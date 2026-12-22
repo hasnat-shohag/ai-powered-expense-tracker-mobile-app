@@ -32,3 +32,6 @@ CREATE TABLE IF NOT EXISTS provider_keys (
   is_active boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Task 6.1: per-user usage counters (Ask daily rate limit).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS usage jsonb NOT NULL DEFAULT '{}'::jsonb;

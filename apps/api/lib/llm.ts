@@ -36,9 +36,52 @@ export interface ChatMessage {
   content: ChatContent;
 }
 
-const chatResponseSchema = z.object({
+/** A tool call the model asked for; `arguments` is raw JSON text (unvalidated). */
+export interface ToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
+/** OpenAI-compatible function tool definition. */
+export interface ToolDef {
+  type: "function";
+  function: { name: string; description: string; parameters: Record<string, unknown> };
+}
+
+/** Messages for a tool-calling conversation (adds tool-call and tool-result turns). */
+export type AgentMessage =
+  | ChatMessage
+  | {
+      role: "assistant";
+      content: string | null;
+      tool_calls: { id: string; type: "function"; function: { name: string; arguments: string } }[];
+    }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+export interface Completion {
+  /** Text reply; "" when the model only called tools. */
+  content: string;
+  toolCalls: ToolCall[];
+}
+
+const completionSchema = z.object({
   choices: z
-    .array(z.object({ message: z.object({ content: z.string() }) }))
+    .array(
+      z.object({
+        message: z.object({
+          content: z.string().nullish(),
+          tool_calls: z
+            .array(
+              z.object({
+                id: z.string(),
+                function: z.object({ name: z.string(), arguments: z.string().default("") }),
+              }),
+            )
+            .nullish(),
+        }),
+      }),
+    )
     .min(1),
 });
 
@@ -131,15 +174,28 @@ export async function parseExpenses(
 }
 
 /**
- * One OpenAI-compatible chat completion. Provider error bodies are scrubbed of
- * the API key before they go into the thrown message, since callers surface
- * that message to clients.
+ * One OpenAI-compatible chat completion returning text only (parse, admin
+ * test). Provider error bodies are scrubbed of the API key before they go into
+ * the thrown message, since callers surface that message to clients.
  */
 export async function chatCompletion(
   config: LlmConfig,
   messages: ChatMessage[],
   opts: { maxTokens?: number } = {},
 ): Promise<string> {
+  return (await chatCompletionWithTools(config, messages, [], opts)).content;
+}
+
+/**
+ * One chat completion that may offer `tools`; returns the text plus any tool
+ * calls. Same key scrubbing on provider errors as `chatCompletion`.
+ */
+export async function chatCompletionWithTools(
+  config: LlmConfig,
+  messages: AgentMessage[],
+  tools: ToolDef[],
+  opts: { maxTokens?: number } = {},
+): Promise<Completion> {
   const res = await fetch(`${config.baseUrl.replace(/\/$/, "")}/chat/completions`, {
     method: "POST",
     headers: {
@@ -150,14 +206,22 @@ export async function chatCompletion(
       model: config.model,
       messages,
       temperature: config.temperature,
+      ...(tools.length > 0 ? { tools } : {}),
       ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
     }),
   });
   if (!res.ok) {
     throw new Error(`LLM HTTP ${res.status}: ${redactSecret(await res.text(), config.apiKey)}`);
   }
-  const body = chatResponseSchema.parse(await res.json());
-  return body.choices[0]!.message.content;
+  const message = completionSchema.parse(await res.json()).choices[0]!.message;
+  return {
+    content: message.content ?? "",
+    toolCalls: (message.tool_calls ?? []).map((c) => ({
+      id: c.id,
+      name: c.function.name,
+      arguments: c.function.arguments,
+    })),
+  };
 }
 
 /** Replace every occurrence of `secret` in `text` (no-op for an empty secret). */
