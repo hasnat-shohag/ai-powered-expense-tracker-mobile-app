@@ -63,4 +63,6 @@ export const EXPENSE_COLUMNS =
   "payment_method, source, raw_input, receipt_key, spent_at, created_at, " +
   "updated_at, deleted_at";
 
-export const EXPENSE_PLACEHOLDERS = "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?";
+export const EXPENSE_PLACEHOLDERS = EXPENSE_COLUMNS.split(",")
+  .map(() => "?")
+  .join(", ");

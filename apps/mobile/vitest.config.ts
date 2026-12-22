@@ -15,6 +15,7 @@ export default defineConfig({
       "src/lib/amount.test.ts",
       "src/db/searchSql.test.ts",
       "src/db/migrations.test.ts",
+      "src/db/mappers.test.ts",
       "src/screens/home/slices.test.ts",
     ],
     environment: "node",
