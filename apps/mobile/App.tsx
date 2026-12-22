@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -25,7 +25,8 @@ import { setTokenGetter } from "./src/auth/session";
 import { reconcileActiveUser } from "./src/auth/wipe";
 import { requestSync } from "./src/sync/engine";
 import { RootNavigator } from "./src/navigation/RootNavigator";
-import { ReloadContext } from "./src/navigation/reload";
+import { ReloadBumpContext, ReloadContext } from "./src/navigation/reload";
+import { FlashProvider } from "./src/navigation/flash";
 
 /**
  * Root: theme + gesture/safe-area providers, then Clerk. Shows a blank splash
@@ -87,6 +88,7 @@ function AppShell() {
   const { userId } = useAuth();
   const { c, mode } = useTheme();
   const [reloadToken, setReloadToken] = useState(0);
+  const bumpReload = useCallback(() => setReloadToken((n) => n + 1), []);
 
   useEffect(() => {
     if (!userId) return;
@@ -115,11 +117,15 @@ function AppShell() {
 
   return (
     <ReloadContext.Provider value={reloadToken}>
-      <BottomSheetModalProvider>
-        <NavigationContainer theme={navTheme}>
-          <RootNavigator />
-        </NavigationContainer>
-      </BottomSheetModalProvider>
+      <ReloadBumpContext.Provider value={bumpReload}>
+        <BottomSheetModalProvider>
+          <FlashProvider>
+            <NavigationContainer theme={navTheme}>
+              <RootNavigator />
+            </NavigationContainer>
+          </FlashProvider>
+        </BottomSheetModalProvider>
+      </ReloadBumpContext.Provider>
     </ReloadContext.Provider>
   );
 }

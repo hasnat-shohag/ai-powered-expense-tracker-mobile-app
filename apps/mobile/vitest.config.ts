@@ -24,6 +24,8 @@ export default defineConfig({
       "src/filters/filters.test.ts",
       "src/design/tokens.test.ts",
       "src/design/categoryColor.test.ts",
+      "src/features/review/draftModel.test.ts",
+      "src/features/capture/captureModel.test.ts",
     ],
     environment: "node",
   },

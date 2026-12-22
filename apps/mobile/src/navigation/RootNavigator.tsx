@@ -6,8 +6,8 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { Expense } from "@expense/shared";
 import { Construction } from "lucide-react-native";
 import { useState } from "react";
-import { CaptureScreen } from "../screens/capture/CaptureScreen";
-import { DraftScreen } from "../screens/draft/DraftScreen";
+import { CaptureScreen } from "../features/capture/CaptureScreen";
+import { ReviewScreen } from "../features/review/ReviewScreen";
 import { EditExpenseScreen } from "../screens/edit/EditExpenseScreen";
 import { InsightsScreen } from "../screens/insights/InsightsScreen";
 import { AccountScreen } from "../screens/account/AccountScreen";
@@ -34,7 +34,7 @@ function CaptureRoute({ navigation }: Props<"Capture">) {
 
 function ReviewRoute({ navigation, route }: Props<"Review">) {
   const done = () => navigation.navigate("Tabs", { screen: "Home" });
-  return <DraftScreen draft={route.params.draft} onCancel={done} onSaved={done} />;
+  return <ReviewScreen draft={route.params.draft} onDone={done} />;
 }
 
 function ExpenseRoute({ navigation, route }: Props<"Expense">) {
