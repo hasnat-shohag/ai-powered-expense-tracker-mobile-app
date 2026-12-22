@@ -13,6 +13,7 @@ import {
   InlineError,
   LoadingBlocks,
   setLastTest,
+  clearLastTest,
   useAdminResource,
 } from "./AdminLayout";
 import {
@@ -93,6 +94,7 @@ function ModelsForm({
       const next = await putAdminSettings(modelsPayload(fresh.llm, choice));
       setChoice(modelsFromSettings(next.llm));
       setTests({});
+      clearLastTest();
       onSaved(next);
       flash("Models saved");
     } catch (err) {

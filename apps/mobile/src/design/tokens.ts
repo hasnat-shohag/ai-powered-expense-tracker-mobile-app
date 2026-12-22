@@ -49,7 +49,7 @@ export type TypeStyle = {
 };
 
 const type = {
-  display: { fontSize: 44, lineHeight: 48, letterSpacing: -1.5, weight: "700" },
+  display: { fontSize: 44, lineHeight: 56, letterSpacing: -1.5, weight: "700" },
   title: { fontSize: 24, lineHeight: 30, letterSpacing: -0.5, weight: "600" },
   heading: { fontSize: 17, lineHeight: 22, weight: "600" },
   body: { fontSize: 15, lineHeight: 22, weight: "400" },

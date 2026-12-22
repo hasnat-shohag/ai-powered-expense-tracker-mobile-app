@@ -134,10 +134,7 @@ export function FloatingTabBar({ state, navigation, pendingCount = 0 }: Floating
   if (keyboardUp) return null;
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 12) }]}
-    >
+    <View style={[styles.wrap, { backgroundColor: c.bg, paddingBottom: Math.max(insets.bottom, 12) }]}>
       <View
         style={[
           styles.bar,
@@ -161,7 +158,7 @@ export function FloatingTabBar({ state, navigation, pendingCount = 0 }: Floating
 export const TAB_BAR_HEIGHT = 88;
 
 const styles = StyleSheet.create({
-  wrap: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
+  wrap: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 8, alignItems: "center" },
   bar: {
     flexDirection: "row",
     alignItems: "center",

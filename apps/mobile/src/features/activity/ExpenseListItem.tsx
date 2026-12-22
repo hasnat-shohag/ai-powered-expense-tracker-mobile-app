@@ -40,7 +40,7 @@ function ExpenseListItemImpl({
   const ref = useRef<SwipeableMethods>(null);
 
   const cat = categoryLabel(e.category);
-  const title = hasText(expenseTitle(e)) ? expenseTitle(e) : cat;
+  const title = hasText(e.note) ? expenseTitle(e) : cat;
   const when = showDate ? formatDay(e.spentAt) : dhakaTime(e.spentAt);
   // When there is no note the title already is the category.
   const parts = hasText(e.note) ? [cat, when] : [when];

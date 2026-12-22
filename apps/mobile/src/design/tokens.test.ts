@@ -23,6 +23,11 @@ describe("tokens", () => {
     });
   }
 
+  it("display line height fits Inter's ascenders, which Android clips otherwise", () => {
+    const { fontSize, lineHeight } = tokens.type.display;
+    expect(lineHeight).toBeGreaterThanOrEqual(Math.ceil(fontSize * 1.22));
+  });
+
   it("type ramp has nothing under 12", () => {
     for (const t of Object.values(tokens.type)) {
       expect(t.fontSize).toBeGreaterThanOrEqual(12);

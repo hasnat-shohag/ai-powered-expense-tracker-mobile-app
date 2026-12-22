@@ -15,7 +15,9 @@ import {
   seenLabel,
   settingsPayload,
   settingsServerErrors,
+  keyCountLabel,
   testResultLabel,
+  testSummary,
   urlHost,
   validateKeyForm,
 } from "./adminModel";
@@ -214,19 +216,31 @@ describe("describeAdminError", () => {
 
 describe("aiStatus", () => {
   const key = { label: "Work", baseUrl: "https://api.openai.com/v1", last4: "abcd" };
-  it("is configured with an active key and names it", () => {
-    expect(aiStatus(key, null)).toEqual({
-      label: "Configured",
-      tone: "positive",
-      detail: "Work · api.openai.com · ••••abcd",
-    });
+  const passed = { ok: true, latencyMs: 1996, model: "m" };
+  const failed = { ok: false, latencyMs: 9, model: "m", error: "HTTP 401" };
+  const unset = { ok: false, latencyMs: 0, model: "", error: "llm_not_configured" };
+
+  it("names the active key, or says the server's default is used", () => {
+    expect(aiStatus(key, null).detail).toBe("Work · api.openai.com · ••••abcd");
     expect(aiStatus({ ...key, label: "" }, null).detail).toBe("api.openai.com · ••••abcd");
+    expect(aiStatus(null, null).detail).toBe("Using the server's default key");
   });
-  it("uses the last test when there is no active key", () => {
-    expect(aiStatus(null, { ok: true, latencyMs: 1, model: "m" }).label).toBe("Configured");
-    expect(aiStatus(null, { ok: false, latencyMs: 0, model: "", error: "llm_not_configured" }).label).toBe(
-      "Not set up",
-    );
-    expect(aiStatus(null, null).label).toBe("No active key");
+  it("takes the headline from the last test", () => {
+    for (const k of [key, null]) {
+      expect(aiStatus(k, null)).toMatchObject({ label: "Ready", tone: "muted" });
+      expect(aiStatus(k, passed)).toMatchObject({ label: "AI is working", tone: "positive" });
+      expect(aiStatus(k, failed)).toMatchObject({ label: "Not working", tone: "negative" });
+    }
+    expect(aiStatus(null, unset).label).toBe("Not set up");
+  });
+});
+
+describe("test and key summaries", () => {
+  it("shows the latency in seconds, or the failure", () => {
+    expect(testSummary({ ok: true, latencyMs: 1996, model: "m" })).toBe("Passed in 2.0 s");
+    expect(testSummary({ ok: false, latencyMs: 9, model: "m" })).toBe("Failed");
+  });
+  it("counts keys", () => {
+    expect([0, 1, 2].map(keyCountLabel)).toEqual(["None added", "1 key", "2 keys"]);
   });
 });

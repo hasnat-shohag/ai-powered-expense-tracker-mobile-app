@@ -305,20 +305,31 @@ export function describeAdminError({ status, body, auth }: AdminErrorInput): Adm
 export type AiStatus = { label: string; tone: "positive" | "negative" | "muted"; detail: string };
 
 /**
- * Headline for the AI card. An active key means configured. Without one the
- * server may still use its env config, which only a test can tell.
+ * Headline for the AI card. The label says whether AI works, which only a test
+ * can tell; the detail says which key it uses (the server's own without one).
  */
 export function aiStatus(activeKey: { label: string; baseUrl: string; last4: string } | null, lastTest: TestResult | null): AiStatus {
-  if (activeKey) {
-    const name = activeKey.label.trim() || urlHost(activeKey.baseUrl);
-    const parts = [name, name === urlHost(activeKey.baseUrl) ? null : urlHost(activeKey.baseUrl), maskedKey(activeKey.last4)];
-    return { label: "Configured", tone: "positive", detail: parts.filter(Boolean).join(" · ") };
-  }
-  if (lastTest?.ok) {
-    return { label: "Configured", tone: "positive", detail: "No active key. Using the server's env config." };
-  }
-  if (lastTest && lastTest.error === "llm_not_configured") {
+  if (!activeKey && lastTest?.error === "llm_not_configured") {
     return { label: "Not set up", tone: "negative", detail: "Add a key and activate it to turn on parsing and Ask." };
   }
-  return { label: "No active key", tone: "muted", detail: "The server's env config is used if set. Run a test to check." };
+  let detail = "Using the server's default key";
+  if (activeKey) {
+    const host = urlHost(activeKey.baseUrl);
+    const name = activeKey.label.trim() || host;
+    detail = [name, name === host ? null : host, maskedKey(activeKey.last4)].filter(Boolean).join(" · ");
+  }
+  if (!lastTest) return { label: "Ready", tone: "muted", detail };
+  return lastTest.ok
+    ? { label: "AI is working", tone: "positive", detail }
+    : { label: "Not working", tone: "negative", detail };
+}
+
+/** "Passed in 2.0 s" or "Failed". */
+export function testSummary(r: TestResult): string {
+  return r.ok ? `Passed in ${(r.latencyMs / 1000).toFixed(1)} s` : "Failed";
+}
+
+export function keyCountLabel(n: number): string {
+  if (n === 0) return "None added";
+  return `${n} ${n === 1 ? "key" : "keys"}`;
 }

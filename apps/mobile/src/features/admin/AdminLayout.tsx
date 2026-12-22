@@ -17,6 +17,10 @@ import type { AdminError, TestResult } from "./adminModel";
 export type LastTest = { purpose: string; result: TestResult; at: number };
 let lastTest: LastTest | null = null;
 export const getLastTest = () => lastTest;
+/** A key or model change makes the last result say nothing about the current setup. */
+export function clearLastTest(): void {
+  lastTest = null;
+}
 export function setLastTest(purpose: string, result: TestResult): void {
   lastTest = { purpose, result, at: Date.now() };
 }

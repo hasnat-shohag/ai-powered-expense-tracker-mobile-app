@@ -30,6 +30,7 @@ import { categoryLabel } from "../shared/spend";
 import {
   avgPerDay,
   buildHomeModel,
+  elapsedDays,
   greetingFor,
   sparkPeriod,
   type HomeModel,
@@ -185,6 +186,9 @@ export function HomeScreen() {
     [shown],
   );
 
+  const days = shown ? elapsedDays(shown.month) : 0;
+  const daysNote = `${shownIsCurrent ? "" : "over "}${days} ${days === 1 ? "day" : "days"}${shownIsCurrent ? " so far" : ""}`;
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -270,6 +274,9 @@ export function HomeScreen() {
               numberOfLines={1}
               adjustsFontSizeToFit
             />
+            <Text variant="caption" tone="muted">
+              {daysNote}
+            </Text>
           </Surface>
         </View>
         <CategoryBars categories={shown.model.topCategories} currency={shown.currency} />
@@ -308,12 +315,6 @@ export function HomeScreen() {
             {greeting}
           </Text>
           <View style={styles.switcher}>
-            <IconButton
-              icon={ChevronLeft}
-              label="Previous month"
-              onPress={() => setMonth((m) => previousMonth(m))}
-              style={styles.chevronLeft}
-            />
             <Text
               variant="title"
               accessibilityRole="header"
@@ -324,8 +325,15 @@ export function HomeScreen() {
               {monthName} {month.year}
             </Text>
             <IconButton
+              icon={ChevronLeft}
+              label="Previous month"
+              variant="filled"
+              onPress={() => setMonth((m) => previousMonth(m))}
+            />
+            <IconButton
               icon={ChevronRight}
               label="Next month"
+              variant="filled"
               disabled={atCurrent}
               onPress={() => setMonth((m) => (sameMonth(m, today) ? m : nextMonth(m)))}
             />
@@ -341,10 +349,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: tokens.space.inset, gap: tokens.space[5] },
   header: { gap: tokens.space[1] },
-  switcher: { flexDirection: "row", alignItems: "center" },
-  // Pull the first chevron into the inset so the glyph lines up with the greeting.
-  chevronLeft: { marginLeft: -tokens.space[3] },
-  monthLabel: { flexShrink: 1, paddingHorizontal: tokens.space[1] },
+  switcher: { flexDirection: "row", alignItems: "center", gap: tokens.space[2] },
+  monthLabel: { flex: 1 },
   sections: { gap: tokens.space[4] },
   bento: { flexDirection: "row", gap: tokens.space[3] },
   flex: { flex: 1 },

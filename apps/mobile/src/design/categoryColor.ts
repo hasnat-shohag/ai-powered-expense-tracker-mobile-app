@@ -39,8 +39,26 @@ export function categoryColor(
   mode: Mode,
   canonical?: string[],
 ): Pair {
+  return CATEGORY_PALETTE[paletteIndex(key, canonical)]![mode];
+}
+
+function paletteIndex(key: string, canonical?: string[]): number {
   const k = norm(key);
   const ci = canonical ? canonical.findIndex((c) => norm(c) === k) : -1;
-  const idx = ci >= 0 ? ci % CATEGORY_PALETTE.length : fnv1a(k) % CATEGORY_PALETTE.length;
-  return CATEGORY_PALETTE[idx]![mode];
+  return (ci >= 0 ? ci : fnv1a(k)) % CATEGORY_PALETTE.length;
+}
+
+/**
+ * Colors for categories shown together: each keeps its own color unless an
+ * earlier one already has it, then takes the next free hue.
+ */
+export function distinctCategoryColors(keys: string[], mode: Mode): Pair[] {
+  const n = CATEGORY_PALETTE.length;
+  const used = new Set<number>();
+  return keys.map((key) => {
+    let idx = paletteIndex(key);
+    for (let step = 0; step < n && used.has(idx); step++) idx = (idx + 1) % n;
+    used.add(idx);
+    return CATEGORY_PALETTE[idx]![mode];
+  });
 }

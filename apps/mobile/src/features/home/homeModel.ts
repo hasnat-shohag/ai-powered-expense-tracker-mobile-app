@@ -110,12 +110,14 @@ export function buildHomeModel(
  * current month (today counts), the full length for a past month, 0 ahead.
  */
 export function avgPerDay(total: number, month: MonthKey, now: Date = new Date()): number {
-  if (total <= 0) return 0;
-  const today = dhakaDayNumber(now);
+  const elapsed = elapsedDays(month, now);
+  return total <= 0 || elapsed === 0 ? 0 : total / elapsed;
+}
+
+/** Days of `month` that have started (Dhaka): all of a past month, 0 ahead. */
+export function elapsedDays(month: MonthKey, now: Date = new Date()): number {
   const first = Date.UTC(month.year, month.month - 1, 1) / DAY_MS;
-  if (today < first) return 0;
-  const elapsed = Math.min(today - first + 1, daysInMonth(month));
-  return total / elapsed;
+  return Math.max(0, Math.min(dhakaDayNumber(now) - first + 1, daysInMonth(month)));
 }
 
 /** "Good morning/afternoon/evening" by the Dhaka hour. */

@@ -24,7 +24,15 @@ import {
   useAdminResource,
   type LastTest,
 } from "./AdminLayout";
-import { aiStatus, capitalize, modelLabel, PURPOSES, MODEL_FIELD, testResultLabel } from "./adminModel";
+import {
+  aiStatus,
+  keyCountLabel,
+  modelLabel,
+  MODEL_FIELD,
+  PURPOSES,
+  testResultLabel,
+  testSummary,
+} from "./adminModel";
 
 type HomeData = { settings: AppSettings; keys: ProviderKeyPublic[] };
 
@@ -69,11 +77,11 @@ export function AdminHome() {
 
   return (
     <AdminScreen title="Admin">
-      {state.kind === "loading" ? <LoadingBlocks heights={[112, 148, 96]} /> : null}
+      {state.kind === "loading" ? <LoadingBlocks heights={[320, 280]} /> : null}
       {state.kind === "error" ? <ErrorBlock error={state.error} onRetry={() => void reload()} /> : null}
       {state.kind === "ready" ? (
         <>
-          <StatusCards data={state.data} last={last} testing={testing} onTest={() => void runTest()} />
+          <AiCard data={state.data} last={last} testing={testing} onTest={() => void runTest()} />
           <Section title="Manage">
             <ListRow
               title="Models"
@@ -84,10 +92,9 @@ export function AdminHome() {
             />
             <ListRow
               title="API keys"
-              value={state.data.keys.length ? String(state.data.keys.length) : null}
+              subtitle={keyCountLabel(state.data.keys.length)}
               leading={<RowIcon icon={KeyRound} />}
               onPress={() => nav.navigate("AdminKeys")}
-              chevron
               divider
             />
             <ListRow
@@ -117,7 +124,7 @@ export function AdminHome() {
   );
 }
 
-function StatusCards({
+function AiCard({
   data,
   last,
   testing,
@@ -132,77 +139,73 @@ function StatusCards({
   const active = data.keys.find((k) => k.isActive) ?? null;
   const status = aiStatus(active, last?.result ?? null);
   const dot = status.tone === "positive" ? c.positive : status.tone === "negative" ? c.negative : c.textMuted;
+  const line = [styles.line, { borderTopColor: c.line }];
 
   return (
-    <View style={styles.cards}>
-      <Surface radius="lg" padded={tokens.space[5]} style={styles.card}>
-        <Text variant="label" tone="muted">
-          AI
+    <Surface radius="lg" padded={tokens.space[5]}>
+      <View style={styles.statusRow}>
+        <View style={[styles.dot, { backgroundColor: dot }]} />
+        <Text variant="title" style={styles.shrink}>
+          {status.label}
         </Text>
-        <View style={styles.statusRow}>
-          <View style={[styles.dot, { backgroundColor: dot }]} />
-          <Text variant="title">{status.label}</Text>
-        </View>
-        <Text variant="body" tone="muted">
-          {status.detail}
-        </Text>
-      </Surface>
-
-      <View style={styles.bento}>
-        <Surface radius="lg" padded={tokens.space[4]} style={[styles.card, styles.half]}>
-          <Text variant="label" tone="muted">
-            Models
-          </Text>
-          {PURPOSES.map((p) => (
-            <View key={p.purpose} style={styles.modelLine}>
-              <Text variant="caption" tone="muted">
-                {p.label}
-              </Text>
-              <Text variant="body" weight="500" numberOfLines={1}>
-                {modelLabel(data.settings.llm[MODEL_FIELD[p.purpose]])}
-              </Text>
-            </View>
-          ))}
-        </Surface>
-
-        <Surface radius="lg" padded={tokens.space[4]} style={[styles.card, styles.half]}>
-          <Text variant="label" tone="muted">
-            Last test
-          </Text>
-          {last ? (
-            <>
-              <Text variant="heading" tone={last.result.ok ? "positive" : "negative"}>
-                {last.result.ok ? `${last.result.latencyMs} ms` : "Failed"}
-              </Text>
-              <Text variant="caption" tone="muted" numberOfLines={3}>
-                {`${capitalize(last.purpose)} · ${testResultLabel(last.result)}`}
-              </Text>
-            </>
-          ) : (
-            <Text variant="body" tone="muted">
-              Not run yet
-            </Text>
-          )}
-          <Button
-            label="Test parse"
-            variant="secondary"
-            loading={testing}
-            onPress={onTest}
-            style={styles.testBtn}
-          />
-        </Surface>
       </View>
-    </View>
+      <Text variant="body" tone="muted" style={styles.detail}>
+        {status.detail}
+      </Text>
+
+      {PURPOSES.map((p) => (
+        <View key={p.purpose} accessible style={line}>
+          <Text variant="body" tone="muted">
+            {p.label}
+          </Text>
+          <Text variant="body" weight="500" numberOfLines={1} style={styles.value}>
+            {modelLabel(data.settings.llm[MODEL_FIELD[p.purpose]])}
+          </Text>
+        </View>
+      ))}
+      <View accessible accessibilityLiveRegion="polite" style={line}>
+        <Text variant="body" tone="muted">
+          {last ? `Last test, ${last.purpose}` : "Last test"}
+        </Text>
+        <Text
+          variant="body"
+          weight="500"
+          tone={!last ? "muted" : last.result.ok ? "positive" : "negative"}
+          style={styles.value}
+        >
+          {last ? testSummary(last.result) : "Not run yet"}
+        </Text>
+      </View>
+      {last && !last.result.ok ? (
+        <Text variant="caption" tone="negative" numberOfLines={3}>
+          {testResultLabel(last.result)}
+        </Text>
+      ) : null}
+
+      <Button
+        label="Test connection"
+        variant="secondary"
+        fullWidth
+        loading={testing}
+        onPress={onTest}
+        style={styles.testBtn}
+      />
+    </Surface>
   );
 }
 
 const styles = StyleSheet.create({
-  cards: { gap: tokens.space[3] },
-  card: { gap: tokens.space[2] },
   statusRow: { flexDirection: "row", alignItems: "center", gap: tokens.space[2] },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  bento: { flexDirection: "row", gap: tokens.space[3] },
-  half: { flex: 1 },
-  modelLine: { gap: 0 },
-  testBtn: { marginTop: "auto" },
+  shrink: { flexShrink: 1 },
+  detail: { marginTop: tokens.space[1], marginBottom: tokens.space[4] },
+  line: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: tokens.space[4],
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  value: { flex: 1, textAlign: "right" },
+  testBtn: { marginTop: tokens.space[2] },
 });

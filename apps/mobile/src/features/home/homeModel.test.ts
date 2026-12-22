@@ -4,10 +4,12 @@ import {
   avgPerDay,
   buildHomeModel,
   buildSpark,
+  elapsedDays,
   greetingFor,
   sparkPeriod,
   type Summary,
 } from "./homeModel";
+import { categoryLabel } from "../shared/spend";
 
 function summary(
   byCategory: { key: string; total: number }[],
@@ -168,6 +170,24 @@ describe("avgPerDay", () => {
   it("is 0 for a future month or an empty total", () => {
     expect(avgPerDay(500, { year: 2027, month: 1 }, now)).toBe(0);
     expect(avgPerDay(0, { year: 2026, month: 12 }, now)).toBe(0);
+  });
+});
+
+describe("elapsedDays", () => {
+  const now = new Date("2026-12-22T10:00:00Z");
+
+  it("counts today in the current month, all days of a past one, none ahead", () => {
+    expect(elapsedDays({ year: 2026, month: 12 }, now)).toBe(22);
+    expect(elapsedDays({ year: 2026, month: 11 }, now)).toBe(30);
+    expect(elapsedDays({ year: 2027, month: 1 }, now)).toBe(0);
+  });
+});
+
+describe("categoryLabel", () => {
+  it("capitalizes the first letter only, and names a missing category", () => {
+    expect(categoryLabel("loan repayment")).toBe("Loan repayment");
+    expect(categoryLabel("bKash fee")).toBe("BKash fee");
+    expect(categoryLabel(" undefined ")).toBe("Uncategorized");
   });
 });
 

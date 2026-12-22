@@ -35,5 +35,6 @@ export function deltaPct(current: number, previous: number | null | undefined): 
 /** Display name for a category key; never empty. */
 export function categoryLabel(key: string): string {
   const t = key.trim();
-  return t === "" || t === "undefined" || t === "null" ? "Uncategorized" : t;
+  if (t === "" || t === "undefined" || t === "null") return "Uncategorized";
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }

@@ -37,7 +37,7 @@ export function RecentList({ expenses, onPressExpense, onSeeAll }: RecentListPro
       <Surface radius="lg" padded={false} style={styles.card}>
         {expenses.map((e, i) => {
           const cat = categoryLabel(e.category);
-          const title = hasText(expenseTitle(e)) ? expenseTitle(e) : cat;
+          const title = hasText(e.note) ? expenseTitle(e) : cat;
           const day = formatDay(e.spentAt);
           // Category already is the title when there is no note.
           const subtitle = hasText(e.note) ? `${cat} · ${day}` : day;

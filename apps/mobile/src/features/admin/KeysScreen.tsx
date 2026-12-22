@@ -9,6 +9,7 @@ import { Button, Chip, EmptyState, ListRow, Sheet, SheetField, Text } from "../.
 import {
   AdminScreen,
   Badge,
+  clearLastTest,
   ErrorBlock,
   InlineError,
   LoadingBlocks,
@@ -49,6 +50,7 @@ export function KeysScreen() {
       setActionError(null);
       try {
         await fn();
+        clearLastTest();
         flash(done);
         setSelected(null);
         await refresh();

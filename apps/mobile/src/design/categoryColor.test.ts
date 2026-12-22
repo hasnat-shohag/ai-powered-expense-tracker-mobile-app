@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORY_PALETTE, PALETTE_NAMES, categoryColor } from "./categoryColor";
+import { CATEGORY_PALETTE, PALETTE_NAMES, categoryColor, distinctCategoryColors } from "./categoryColor";
 import { contrastRatio } from "./tokens";
 
 describe("categoryColor", () => {
@@ -35,5 +35,21 @@ describe("categoryColor", () => {
   });
   it("always returns a color for empty key", () => {
     expect(categoryColor("", "dark").fg).toMatch(/^#/);
+  });
+});
+
+describe("distinctCategoryColors", () => {
+  it("keeps the first one's own color and moves a clash to another hue", () => {
+    const [a, b] = distinctCategoryColors(["Rent", "rent "], "dark");
+    expect(a).toEqual(categoryColor("Rent", "dark"));
+    expect(b).not.toEqual(a);
+  });
+  it("gives up to 8 categories 8 different colors", () => {
+    const keys = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    expect(new Set(distinctCategoryColors(keys, "light").map((p) => p.fg)).size).toBe(8);
+  });
+  it("still returns a color past 8", () => {
+    const keys = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
+    expect(distinctCategoryColors(keys, "dark")).toHaveLength(9);
   });
 });

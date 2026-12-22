@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { categoryColor } from "../../design/categoryColor";
+import { distinctCategoryColors } from "../../design/categoryColor";
 import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";
 import { formatAmount } from "../../lib/amount";
@@ -16,12 +16,14 @@ export type CategoryBarsProps = {
 export function CategoryBars({ categories, currency }: CategoryBarsProps) {
   const { c, mode } = useTheme();
   if (categories.length === 0) return null;
+  // "Other" is last and drawn muted, so it never takes a hue from a real one.
+  const colors = distinctCategoryColors(categories.map((cat) => cat.key), mode);
 
   return (
     <Surface radius="lg" padded={tokens.space[5]} style={styles.card}>
       <Text variant="heading">Where it went</Text>
-      {categories.map((cat) => {
-        const color = cat.isOther ? c.textMuted : categoryColor(cat.key, mode).fg;
+      {categories.map((cat, i) => {
+        const color = cat.isOther ? c.textMuted : colors[i]!.fg;
         const label = cat.isOther ? "Other" : categoryLabel(cat.key);
         const pct = Math.round(cat.share * 100);
         const amount = formatAmount(cat.total, currency);
