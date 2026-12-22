@@ -220,6 +220,7 @@ One release sequence for the `note` field and the Admin settings store. Run it i
    It must decode to exactly 32 bytes. Keep it safe: stored provider keys cannot be decrypted without it, and rotating it means re-adding every key in Admin.
 2. **Migrate Neon.** Run the migration (every statement is idempotent, so a re-run is safe). It adds `note`, backfills it, and creates `app_settings` and `provider_keys`:
    ```
+   psql "$DATABASE_URL" -f apps/api/migrations/0001_users_subscriptions.sql
    psql "$DATABASE_URL" -f apps/api/migrations/0002_note_and_settings.sql
    ```
 3. **Deploy the API immediately after.** Between steps 2 and 3 the old API's sync fails for a short time. Clients keep their outbox and retry, so nothing is lost. `OPENAI_*` env vars are now optional: they are the fallback when no provider key is active in Admin. With neither, parse and Ask answer `503 {"error":"llm_not_configured"}`.
