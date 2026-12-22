@@ -27,6 +27,10 @@ export type ComposerProps = {
   onToggleVoice: () => void;
   onCamera: () => void;
   onGallery: () => void;
+  /** Admin feature switch; false hides the mic. Default true. */
+  voiceEnabled?: boolean;
+  /** Admin feature switch; false hides camera and gallery. Default true. */
+  receiptsEnabled?: boolean;
 };
 
 const MIC_BOX = 44;
@@ -79,6 +83,8 @@ export function Composer({
   onToggleVoice,
   onCamera,
   onGallery,
+  voiceEnabled = true,
+  receiptsEnabled = true,
 }: ComposerProps) {
   const { c } = useTheme();
   const canSend = text.trim().length > 0;
@@ -114,17 +120,23 @@ export function Composer({
 
       <View style={styles.toolbar}>
         <View style={styles.tools}>
-          <View style={styles.micWrap}>
-            <PulseRing active={listening} />
-            <IconButton
-              icon={Mic}
-              label={listening ? "Stop recording" : "Record voice"}
-              onPress={onToggleVoice}
-              variant={listening ? "accent" : "plain"}
-            />
-          </View>
-          <IconButton icon={Camera} label="Take receipt photo" onPress={onCamera} />
-          <IconButton icon={ImageIcon} label="Choose from gallery" onPress={onGallery} />
+          {voiceEnabled || listening ? (
+            <View style={styles.micWrap}>
+              <PulseRing active={listening} />
+              <IconButton
+                icon={Mic}
+                label={listening ? "Stop recording" : "Record voice"}
+                onPress={onToggleVoice}
+                variant={listening ? "accent" : "plain"}
+              />
+            </View>
+          ) : null}
+          {receiptsEnabled ? (
+            <>
+              <IconButton icon={Camera} label="Take receipt photo" onPress={onCamera} />
+              <IconButton icon={ImageIcon} label="Choose from gallery" onPress={onGallery} />
+            </>
+          ) : null}
         </View>
         {listening ? (
           <Button label="Stop" icon={Square} onPress={onToggleVoice} variant="secondary" />

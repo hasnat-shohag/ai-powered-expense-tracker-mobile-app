@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MeResponse } from "@expense/shared";
+import { rememberAppConfig } from "../../api/appConfig";
 import { AuthError, getMe } from "../../api/client";
 
 export type MeState = {
@@ -42,6 +43,7 @@ export function useMe(): MeState {
     setLoading(true);
     try {
       const parsed = await getMe();
+      rememberAppConfig(parsed);
       if (!alive.current || id !== seq.current) return;
       setMe(parsed);
       setIsAdmin(parsed.isAdmin);

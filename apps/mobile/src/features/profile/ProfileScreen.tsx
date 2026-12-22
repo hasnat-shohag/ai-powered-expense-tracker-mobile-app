@@ -202,8 +202,8 @@ export function ProfileScreen() {
       {isAdmin ? (
         <Section title="Admin">
           <ListRow
-            title="Admin"
-            subtitle="Models, API keys and app settings"
+            title="Admin console"
+            subtitle="Models, API keys, app settings and users"
             leading={<RowIcon icon={ShieldCheck} />}
             onPress={() => nav.navigate("Admin")}
           />

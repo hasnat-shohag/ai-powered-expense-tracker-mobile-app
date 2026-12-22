@@ -41,14 +41,24 @@ export function readingLabel(n: number): string {
   return n === 1 ? "Reading 1 capture…" : `Reading ${n} captures…`;
 }
 
-export type ParseFailure = { kind: "offline" } | { kind: "error"; message: string };
+export type ParseFailure =
+  | { kind: "offline" }
+  | { kind: "notConfigured"; message: string }
+  | { kind: "error"; message: string };
+
+export const AI_NOT_SET_UP = "AI is not set up yet. An admin can add a key in Profile → Admin.";
 
 /**
  * Classify a parse failure. Status 0 is the API client's "offline /
- * unconfigured" code; everything else shows its message (never "undefined").
+ * unconfigured" code; 503 `llm_not_configured` means no provider key or model
+ * is set up on the server; everything else shows its message (never
+ * "undefined").
  */
 export function classifyParseError(status: number | null, message: string | null | undefined): ParseFailure {
   if (status === 0) return { kind: "offline" };
   const m = (message ?? "").trim();
+  if (status === 503 && m.includes("llm_not_configured")) {
+    return { kind: "notConfigured", message: AI_NOT_SET_UP };
+  }
   return { kind: "error", message: m && m !== "undefined" && m !== "null" ? m : "Something went wrong." };
 }

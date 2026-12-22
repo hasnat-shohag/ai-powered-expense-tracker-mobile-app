@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   accumulateTranscript,
   appendToComposer,
+  AI_NOT_SET_UP,
   classifyParseError,
   readingLabel,
   reviewLabel,
@@ -46,5 +47,14 @@ describe("classifyParseError", () => {
     expect(classifyParseError(500, "Server said no")).toEqual({ kind: "error", message: "Server said no" });
     expect(classifyParseError(null, undefined)).toEqual({ kind: "error", message: "Something went wrong." });
     expect(classifyParseError(null, "undefined").kind).toBe("error");
+  });
+  it("maps 503 llm_not_configured to the calm set-up message", () => {
+    expect(
+      classifyParseError(503, 'Request to /api/parse failed (503). {"error":"llm_not_configured"}'),
+    ).toEqual({ kind: "notConfigured", message: AI_NOT_SET_UP });
+    expect(AI_NOT_SET_UP).toBe("AI is not set up yet. An admin can add a key in Profile → Admin.");
+  });
+  it("keeps other 503s as plain errors", () => {
+    expect(classifyParseError(503, "Service Unavailable").kind).toBe("error");
   });
 });

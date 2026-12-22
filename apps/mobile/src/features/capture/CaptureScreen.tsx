@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Inbox, WifiOff, X } from "lucide-react-native";
+import { useAppConfig } from "../../api/appConfig";
 import { ApiError } from "../../api/client";
 import {
   captureReceiptFromLibrary,
@@ -57,6 +58,7 @@ export type CaptureScreenProps = {
 export function CaptureScreen({ onClose, onDraftReady }: CaptureScreenProps) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const { features } = useAppConfig();
   const [text, setText] = useState("");
   const [captures, setCaptures] = useState<PendingCapture[]>([]);
   const [listening, setListening] = useState(false);
@@ -218,7 +220,9 @@ export function CaptureScreen({ onClose, onDraftReady }: CaptureScreenProps) {
                 <Text variant="body" style={styles.flex}>
                   {failure.kind === "offline"
                     ? "Parsing needs a connection. Your captures are saved."
-                    : `Could not read your captures. ${failure.message}`}
+                    : failure.kind === "notConfigured"
+                      ? `${failure.message} Your captures are saved.`
+                      : `Could not read your captures. ${failure.message}`}
                 </Text>
               </View>
               <Button label="Retry" variant="secondary" onPress={() => void review()} />
@@ -262,6 +266,8 @@ export function CaptureScreen({ onClose, onDraftReady }: CaptureScreenProps) {
             onToggleVoice={() => void toggleVoice()}
             onCamera={() => void addImage(true)}
             onGallery={() => void addImage(false)}
+            voiceEnabled={features.voice}
+            receiptsEnabled={features.receipts}
           />
         </View>
       </KeyboardAvoidingView>

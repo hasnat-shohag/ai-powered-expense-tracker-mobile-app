@@ -193,6 +193,13 @@ export const meResponseSchema = z.object({
   // Drives the in-app Admin entry. Defaults to false so an older server that
   // does not send it still parses.
   isAdmin: z.boolean().default(false),
+  // Admin-managed canonical categories (read-only for everyone), listed first
+  // in category pickers. Defaults keep an older server parseable.
+  categories: z.array(z.string()).default([]),
+  // Admin feature switches; the app hides a disabled capture mode or tab.
+  features: z
+    .object({ voice: z.boolean(), receipts: z.boolean(), ask: z.boolean() })
+    .default({ voice: true, receipts: true, ask: true }),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

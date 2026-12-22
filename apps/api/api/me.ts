@@ -14,6 +14,7 @@ import {
   sendJson,
   serverError,
 } from "../lib/http.js";
+import { getAppSettings } from "../lib/settings.js";
 import { ensureUser, toSubscription, toUserProfile } from "../lib/users.js";
 
 const { users } = dbSchema;
@@ -22,7 +23,16 @@ const { users } = dbSchema;
  * GET  /api/me  — provision (lazily) and return the caller's profile,
  *                 subscription, resolved entitlements, and `isAdmin`.
  * PATCH /api/me — update the user-editable profile fields (displayName, timezone).
+ *
+ * Both also carry the admin's canonical `categories` and `features` switches
+ * (public, read-only): non-admins cannot call /api/admin/settings.
  */
+/** The non-secret slice of app settings every signed-in user may read. */
+async function publicSettings(): Promise<Pick<MeResponse, "categories" | "features">> {
+  const s = await getAppSettings();
+  return { categories: s.categories, features: s.features };
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const auth = await requireAuth(req, res);
   if (!auth) return;
@@ -35,6 +45,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         subscription: toSubscription(bundle.subscription),
         entitlements: entitlementsFor(bundle.subscription.plan),
         isAdmin: isAdmin(auth.ownerId),
+        ...(await publicSettings()),
       };
       return sendJson(res, 200, body);
     }
@@ -57,6 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         subscription: toSubscription(bundle.subscription),
         entitlements: entitlementsFor(bundle.subscription.plan),
         isAdmin: isAdmin(auth.ownerId),
+        ...(await publicSettings()),
       };
       return sendJson(res, 200, body);
     }

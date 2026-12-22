@@ -17,11 +17,16 @@ import {
 import { API_BASE_URL, isApiConfigured } from "../config";
 import { getSessionToken } from "../auth/session";
 
-/** A request failed. `status` is the HTTP code (0 = network/offline). */
+/**
+ * A request failed. `status` is the HTTP code (0 = network/offline). `body` is
+ * the parsed JSON error body when the server sent one (`{error, detail?,
+ * issues?}`), else null.
+ */
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly body: unknown = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -36,7 +41,25 @@ export class AuthError extends ApiError {
   }
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Authed JSON request. Throws AuthError on 401 and ApiError otherwise (status
+ * 0 = offline/unconfigured). The request body is never put in an error.
+ */
+export async function apiRequest<T = unknown>(
+  method: ApiMethod,
+  path: string,
+  body?: unknown,
+): Promise<T> {
   if (!isApiConfigured()) {
     throw new ApiError("Backend URL is not configured.", 0);
   }
@@ -46,12 +69,12 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE_URL}${path}`, {
-      method: "POST",
+      method,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(body),
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     // No connectivity / DNS / TLS failure — surfaced as offline.
@@ -64,9 +87,14 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     throw new ApiError(
       `Request to ${path} failed (${res.status}). ${detail}`.trim(),
       res.status,
+      parseJson(detail),
     );
   }
   return (await res.json()) as T;
+}
+
+function post<T>(path: string, body: unknown): Promise<T> {
+  return apiRequest<T>("POST", path, body);
 }
 
 /**
@@ -111,63 +139,22 @@ export async function syncWithServer(req: SyncRequest): Promise<SyncResponse> {
   return syncResponseSchema.parse(json);
 }
 
-/**
- * Shared JSON request for the account endpoints (GET/PATCH). Same auth/offline
- * handling as `post`: throws AuthError on 401, ApiError otherwise (status 0 =
- * offline/unconfigured).
- */
-async function jsonRequest<T>(
-  method: "GET" | "PATCH",
-  path: string,
-  body?: unknown,
-): Promise<T> {
-  if (!isApiConfigured()) {
-    throw new ApiError("Backend URL is not configured.", 0);
-  }
-  const token = await getSessionToken();
-  if (!token) throw new AuthError("Not signed in.");
-
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE_URL}${path}`, {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new ApiError("Network request failed — you may be offline.", 0);
-  }
-
-  if (res.status === 401) throw new AuthError();
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new ApiError(
-      `Request to ${path} failed (${res.status}). ${detail}`.trim(),
-      res.status,
-    );
-  }
-  return (await res.json()) as T;
-}
-
 /** GET /api/me — the signed-in user's profile, subscription, entitlements, and isAdmin. */
 export async function getMe(): Promise<MeResponse> {
-  return meResponseSchema.parse(await jsonRequest<unknown>("GET", "/api/me"));
+  return meResponseSchema.parse(await apiRequest<unknown>("GET", "/api/me"));
 }
 
 /** PATCH /api/me — update the editable profile fields (displayName, timezone). */
 export async function patchMe(body: UpdateProfileRequest): Promise<MeResponse> {
   const payload = updateProfileRequestSchema.parse(body);
   return meResponseSchema.parse(
-    await jsonRequest<unknown>("PATCH", "/api/me", payload),
+    await apiRequest<unknown>("PATCH", "/api/me", payload),
   );
 }
 
 /** GET /api/subscription — current subscription + entitlements. */
 export async function getSubscription(): Promise<SubscriptionResponse> {
   return subscriptionResponseSchema.parse(
-    await jsonRequest<unknown>("GET", "/api/subscription"),
+    await apiRequest<unknown>("GET", "/api/subscription"),
   );
 }

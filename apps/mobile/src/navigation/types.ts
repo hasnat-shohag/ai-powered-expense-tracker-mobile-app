@@ -23,6 +23,7 @@ export type RootParams = {
   AdminKeys: undefined;
   AdminUsers: undefined;
   AdminApp: undefined;
+  AdminSystem: undefined;
   /** Registered only in __DEV__. */
   DevGallery: undefined;
 };

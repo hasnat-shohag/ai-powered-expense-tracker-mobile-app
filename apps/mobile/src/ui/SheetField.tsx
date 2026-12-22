@@ -25,6 +25,10 @@ export type SheetFieldProps = {
   hint?: string;
   /** Default "none" (codes, amounts). Use "words" for names. */
   autoCapitalize?: TextInputProps["autoCapitalize"];
+  /** Masked entry for secrets; also turns off autofill and suggestions. */
+  secureTextEntry?: boolean;
+  /** Grows to a multi-line box (top-aligned, min 120pt). */
+  multiline?: boolean;
 };
 
 type InputComponent = ComponentType<TextInputProps>;
@@ -49,6 +53,11 @@ function Field({
         maxLength={p.maxLength}
         autoCorrect={false}
         autoCapitalize={p.autoCapitalize ?? "none"}
+        secureTextEntry={p.secureTextEntry}
+        autoComplete={p.secureTextEntry ? "off" : undefined}
+        importantForAutofill={p.secureTextEntry ? "no" : undefined}
+        multiline={p.multiline}
+        textAlignVertical={p.multiline ? "top" : undefined}
         accessibilityLabel={p.label}
         accessibilityHint={p.error ?? p.hint}
         selectionColor={c.text}
@@ -60,6 +69,7 @@ function Field({
             borderColor: p.error ? c.negative : c.line,
             fontFamily: fontFamily["400"],
           },
+          p.multiline && styles.multiline,
         ]}
       />
       {p.error ? (
@@ -98,5 +108,11 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     fontSize: tokens.type.body.fontSize,
     fontVariant: ["tabular-nums"],
+  },
+  multiline: {
+    minHeight: 120,
+    paddingTop: tokens.space[3],
+    paddingBottom: tokens.space[3],
+    lineHeight: tokens.type.body.lineHeight,
   },
 });
