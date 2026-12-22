@@ -5,10 +5,9 @@ import { categoryColor } from "../../design/categoryColor";
 import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";
 import type { FilterState, SortKey } from "../../filters/filters";
-import { Button, Chip, SegmentedControl, Sheet, Text } from "../../ui";
+import { Button, Chip, SegmentedControl, Sheet, SheetField, Text } from "../../ui";
 import { parseAmountInput } from "./customRange";
 import { SORT_LABELS, SOURCE_LABELS, paymentLabel } from "./FilterBar";
-import { SheetField } from "./SheetField";
 
 export type FiltersSheetProps = {
   open: boolean;

@@ -27,6 +27,7 @@ export default defineConfig({
       "src/features/review/draftModel.test.ts",
       "src/features/expense/expenseModel.test.ts",
       "src/features/capture/captureModel.test.ts",
+      "src/features/profile/profileModel.test.ts",
     ],
     environment: "node",
   },

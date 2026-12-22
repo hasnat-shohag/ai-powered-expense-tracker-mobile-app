@@ -4,9 +4,8 @@ import { ScrollView } from "react-native-gesture-handler";
 import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";
 import { currentMonthKey, type MonthKey, type Period } from "../../filters/period";
-import { Button, Chip, Sheet, Text } from "../../ui";
+import { Button, Chip, Sheet, SheetField, Text } from "../../ui";
 import { parseCustomRange, periodToYmdRange, samePeriod } from "./customRange";
-import { SheetField } from "./SheetField";
 
 export type PeriodSheetProps = {
   open: boolean;

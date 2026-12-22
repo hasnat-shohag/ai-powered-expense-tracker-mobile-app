@@ -1,20 +1,10 @@
 /**
- * Presentation helpers for currency and dates. Both are locale-fixed to the
- * product's context: taka (৳) with Western thousands grouping (matching the
- * comp's `৳ 24,850`), and dates rendered in Asia/Dhaka regardless of the
- * device's own zone, since every expense is stamped in Dhaka local time.
+ * Presentation helpers for dates and expense titles. Dates render in
+ * Asia/Dhaka regardless of the device's own zone, since every expense is
+ * stamped in Dhaka local time. Amounts are formatted by `lib/amount`.
  */
 
 import type { Expense } from "@expense/shared";
-
-const TAKA = "৳"; // ৳ U+09F3, carried by Noto Sans Bengali
-
-const groupFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-
-/** `1820` → `৳ 1,820`. Rounds to whole taka; the ledger carries no paisa. */
-export function formatTaka(amount: number): string {
-  return `${TAKA} ${groupFmt.format(Math.round(amount))}`;
-}
 
 const dayFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",

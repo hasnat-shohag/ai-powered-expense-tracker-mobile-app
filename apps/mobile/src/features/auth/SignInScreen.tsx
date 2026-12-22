@@ -1,12 +1,13 @@
 import { useCallback, useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import { makeRedirectUri } from "expo-auth-session";
 import { useSignIn, useSignUp } from "@clerk/clerk-expo";
-import { colors, radius, space, type } from "../../theme";
-import { PrimaryButton } from "../../ui/controls";
 import { CLERK_PUBLISHABLE_KEY } from "../../config";
+import { useTheme } from "../../design/theme";
+import { tokens } from "../../design/tokens";
+import { Button, Text } from "../../ui";
 
 // Completes the OAuth redirect back into the app (required on Android/web).
 WebBrowser.maybeCompleteAuthSession();
@@ -29,8 +30,8 @@ function pollFor(get: () => string | null, ms: number): Promise<string | null> {
 }
 
 /**
- * Sign-in gate, styled to "The Calm Ledger": white ground, one big word, a
- * single Action-Blue affordance. Google is the only method for now; Clerk
+ * Sign-in gate in the Quiet Money style: big left-aligned wordmark, one calm
+ * line, a single accent action. Google is the only method for now; Clerk
  * handles the round-trip and session. On success Clerk flips <SignedOut> to
  * <SignedIn> and the app shell mounts.
  *
@@ -43,6 +44,7 @@ function pollFor(get: () => string | null, ms: number): Promise<string | null> {
  * fallback and finish the flow ourselves.
  */
 export function SignInScreen() {
+  const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { isLoaded, signIn, setActive } = useSignIn();
   const { signUp } = useSignUp();
@@ -127,25 +129,43 @@ export function SignInScreen() {
   }, [isLoaded, signIn, signUp, setActive]);
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View
+      style={[
+        styles.screen,
+        {
+          backgroundColor: c.bg,
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+        },
+      ]}
+    >
       <View style={styles.hero}>
-        <Text style={styles.brand}>Expense{"\n"}Tracker</Text>
-        <Text style={styles.tagline}>Capture spend by text, photo, or voice.</Text>
+        <View style={[styles.mark, { backgroundColor: c.accent }]} />
+        <Text variant="display" accessibilityRole="header">
+          Expense{"\n"}Tracker
+        </Text>
+        <Text variant="body" tone="muted">
+          Capture spending by text, photo or voice.
+        </Text>
       </View>
       <View style={styles.actions}>
         {configured ? (
-          <PrimaryButton
+          <Button
             label="Continue with Google"
-            onPress={onPress}
+            onPress={() => void onPress()}
             loading={busy}
+            fullWidth
           />
         ) : (
-          <Text style={styles.err}>
-            Sign-in is not configured. Set expo.extra.clerkPublishableKey in
-            app.json.
+          <Text variant="label" tone="negative">
+            Sign-in is not configured. Set expo.extra.clerkPublishableKey in app.json.
           </Text>
         )}
-        {error && <Text style={styles.err}>{error}</Text>}
+        {error ? (
+          <Text variant="label" tone="negative">
+            {error}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -154,19 +174,15 @@ export function SignInScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.ground,
-    paddingHorizontal: space.inset,
+    paddingHorizontal: tokens.space.inset,
     justifyContent: "space-between",
   },
-  hero: { flex: 1, justifyContent: "center", gap: 12 },
-  brand: { ...type.display, color: colors.ink, lineHeight: 46 },
-  tagline: { fontFamily: type.body.fontFamily, fontSize: 15, color: colors.muted },
-  actions: { paddingBottom: 24, gap: 12 },
-  err: {
-    fontFamily: type.caption.fontFamily,
-    fontSize: 13,
-    color: "#B42318",
-    textAlign: "center",
-    padding: 4,
+  hero: { flex: 1, justifyContent: "center", gap: tokens.space[3] },
+  mark: {
+    width: tokens.space[10],
+    height: tokens.space[10],
+    borderRadius: tokens.radius.sm,
+    marginBottom: tokens.space[4],
   },
+  actions: { paddingBottom: tokens.space[6], gap: tokens.space[3] },
 });

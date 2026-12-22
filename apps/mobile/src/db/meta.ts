@@ -21,3 +21,6 @@ export async function setMeta(key: string, value: string): Promise<void> {
 
 /** Meta key holding the last successful sync pull cursor (ISO-8601 UTC). */
 export const SYNC_CURSOR_KEY = "sync.cursor";
+
+/** Meta key holding when the last sync pass succeeded (ISO-8601 UTC, device clock). */
+export const SYNC_LAST_AT_KEY = "sync.last_at";

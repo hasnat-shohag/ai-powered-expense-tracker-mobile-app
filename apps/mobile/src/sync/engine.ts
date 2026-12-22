@@ -8,6 +8,7 @@ import {
   removeOutbox,
   setMeta,
   SYNC_CURSOR_KEY,
+  SYNC_LAST_AT_KEY,
 } from "../db";
 import { isApiConfigured } from "../config";
 import { hasSession } from "../auth/session";
@@ -58,6 +59,7 @@ export async function syncNow(): Promise<SyncResult> {
     await applyServerRows(res.changed);
     await removeOutbox(outbox.map((e) => e.rowId));
     await setMeta(SYNC_CURSOR_KEY, res.cursor);
+    await setMeta(SYNC_LAST_AT_KEY, new Date().toISOString());
 
     return { pushed: outbox.length, pulled: res.changed.length };
   } catch (err) {

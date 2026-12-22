@@ -1,19 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Expense } from "@expense/shared";
-import { expenseTitle, formatDay, formatMonthLabel, formatTaka } from "./format";
-
-describe("formatTaka", () => {
-  it("prefixes ৳ and groups thousands, Western style", () => {
-    expect(formatTaka(1820)).toBe("৳ 1,820");
-    expect(formatTaka(24850)).toBe("৳ 24,850");
-    expect(formatTaka(0)).toBe("৳ 0");
-  });
-
-  it("rounds to whole taka (no paisa)", () => {
-    expect(formatTaka(1820.4)).toBe("৳ 1,820");
-    expect(formatTaka(1820.6)).toBe("৳ 1,821");
-  });
-});
+import { expenseTitle, formatDay, formatMonthLabel } from "./format";
 
 describe("formatDay", () => {
   // Month abbreviation spelling ("Sep" vs "Sept") is ICU/locale-build

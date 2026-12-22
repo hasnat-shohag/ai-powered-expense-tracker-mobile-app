@@ -29,4 +29,4 @@ export {
   type PendingCapture,
 } from "./pending";
 export { enqueueOp, listOutbox, removeOutbox } from "./outbox";
-export { getMeta, setMeta, SYNC_CURSOR_KEY } from "./meta";
+export { getMeta, setMeta, SYNC_CURSOR_KEY, SYNC_LAST_AT_KEY } from "./meta";

@@ -25,7 +25,6 @@
     "@expense/shared": "workspace:*",
     "@expo-google-fonts/inter": "^0.4.3",
     "@expo-google-fonts/noto-sans-bengali": "^0.4.4",
-    "@expo-google-fonts/roboto": "^0.4.3",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@react-navigation/bottom-tabs": "^7.23.0",
     "@react-navigation/native": "^7.5.4",

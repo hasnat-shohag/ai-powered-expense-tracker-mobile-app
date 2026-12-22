@@ -4,8 +4,7 @@ import { ScrollView } from "react-native-gesture-handler";
 import { categoryColor } from "../../design/categoryColor";
 import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";
-import { Button, Chip, Sheet, Text } from "../../ui";
-import { SheetField } from "../activity/SheetField";
+import { Button, Chip, Sheet, SheetField, Text } from "../../ui";
 import { sameText } from "./draftModel";
 
 export type CategorySheetProps = {

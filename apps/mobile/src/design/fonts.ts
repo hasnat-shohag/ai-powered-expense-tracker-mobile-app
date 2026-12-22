@@ -10,12 +10,6 @@ import {
   NotoSansBengali_500Medium,
   NotoSansBengali_700Bold,
 } from "@expo-google-fonts/noto-sans-bengali";
-// legacy: remove in Task 4.6
-import {
-  Roboto_400Regular,
-  Roboto_500Medium,
-  Roboto_700Bold,
-} from "@expo-google-fonts/roboto";
 
 /** Registered family names per weight (Inter for Latin). */
 export const fontFamily = {
@@ -39,9 +33,5 @@ export function useAppFonts(): [boolean, Error | null] {
     NotoSansBengali_400Regular,
     NotoSansBengali_500Medium,
     NotoSansBengali_700Bold,
-    // legacy: remove in Task 4.6
-    Roboto_400Regular,
-    Roboto_500Medium,
-    Roboto_700Bold,
   });
 }

@@ -18,7 +18,7 @@ import {
 } from "@clerk/clerk-expo";
 import { useAppFonts } from "./src/design/fonts";
 import { ThemeProvider, useTheme } from "./src/design/theme";
-import { SignInScreen } from "./src/screens/auth/SignInScreen";
+import { SignInScreen } from "./src/features/auth/SignInScreen";
 import { CLERK_PUBLISHABLE_KEY } from "./src/config";
 import { tokenCache } from "./src/auth/clerk";
 import { setTokenGetter } from "./src/auth/session";

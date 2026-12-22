@@ -72,7 +72,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 /**
  * GET /api/health — verify the backend URL + bearer token before relying on
  * them. Returns on 200, throws AuthError on 401 and ApiError otherwise (status
- * 0 = offline/unreachable). Used by the Settings screen's "Test connection".
+ * 0 = offline/unreachable). Used by the connection test (Admin → System).
  */
 export async function checkHealth(): Promise<{ ok: boolean; db: string }> {
   if (!isApiConfigured()) {
@@ -152,9 +152,17 @@ async function jsonRequest<T>(
   return (await res.json()) as T;
 }
 
+/**
+ * GET /api/me as unparsed JSON, for callers that read fields the shared schema
+ * does not declare yet (e.g. `isAdmin` before Task 5.1 types it).
+ */
+export async function getMeRaw(): Promise<unknown> {
+  return jsonRequest<unknown>("GET", "/api/me");
+}
+
 /** GET /api/me — the signed-in user's profile, subscription, and entitlements. */
 export async function getMe(): Promise<MeResponse> {
-  return meResponseSchema.parse(await jsonRequest<unknown>("GET", "/api/me"));
+  return meResponseSchema.parse(await getMeRaw());
 }
 
 /** PATCH /api/me — update the editable profile fields (displayName, timezone). */
