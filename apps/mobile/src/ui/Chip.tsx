@@ -32,41 +32,61 @@ export function Chip({
   const { c } = useTheme();
   const fg = selected ? c.onAccent : c.text;
   const hasCount = typeof count === "number" && Number.isFinite(count);
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled || !onPress}
-      hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={hasCount ? `${label}, ${count}` : label}
-      accessibilityState={{ selected, disabled }}
-      style={({ pressed }) => [
-        styles.chip,
-        {
-          backgroundColor: selected ? c.accent : c.surface,
-          borderColor: selected ? c.accent : c.line,
-          opacity: disabled ? 0.4 : pressed ? 0.8 : 1,
-        },
-        style,
-      ]}
-    >
+  const a11yLabel = hasCount ? `${label}, ${count}` : label;
+  const chipStyle = [
+    styles.chip,
+    {
+      backgroundColor: selected ? c.accent : c.surface,
+      borderColor: selected ? c.accent : c.line,
+    },
+  ];
+
+  const content = (
+    <>
       {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
       {Icon ? <Icon size={16} color={fg} strokeWidth={1.75} /> : null}
       <Text variant="label" color={fg} numberOfLines={1}>
         {label}
       </Text>
       {hasCount ? (
-        <View
-          style={[
-            styles.badge,
-            { backgroundColor: selected ? c.onAccent : c.bg },
-          ]}
-        >
+        <View style={[styles.badge, { backgroundColor: selected ? c.onAccent : c.bg }]}>
           <Text variant="caption" weight="600" tabular color={selected ? c.accent : c.textMuted}>
             {String(count)}
           </Text>
         </View>
       ) : null}
+    </>
+  );
+
+  // Static chip (no onPress): a plain labelled view, not a button.
+  if (!onPress) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={a11yLabel}
+        accessibilityState={selected ? { selected } : undefined}
+        style={[chipStyle, disabled && styles.dim, style]}
+      >
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
+      accessibilityState={{ selected, disabled }}
+      style={({ pressed }) => [
+        chipStyle,
+        { opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+        style,
+      ]}
+    >
+      {content}
     </Pressable>
   );
 }
@@ -82,6 +102,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  dim: { opacity: 0.4 },
   badge: {
     minWidth: 20,
     paddingHorizontal: 6,

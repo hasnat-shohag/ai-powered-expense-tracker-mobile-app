@@ -22,6 +22,10 @@ export type ListRowProps = {
   destructive?: boolean;
   /** Hairline divider under the row. */
   divider?: boolean;
+  /**
+   * Overrides the grouped label. Omit it to have the screen reader read the
+   * row's own text, including `trailing` (e.g. the amount).
+   */
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -49,25 +53,13 @@ export function ListRow({
 }: ListRowProps) {
   const { c } = useTheme();
   const showChevron = chevron ?? (!!onPress && !trailing);
-  const label =
-    accessibilityLabel ??
-    [title, hasText(subtitle) ? subtitle : null, hasText(value) ? value : null]
-      .filter(Boolean)
-      .join(", ");
+  const rowStyle = [
+    styles.row,
+    divider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
+  ];
 
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={label}
-      style={({ pressed }) => [
-        styles.row,
-        divider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
-        { opacity: pressed ? 0.7 : 1 },
-        style,
-      ]}
-    >
+  const content = (
+    <>
       {leading ? <View style={styles.leading}>{leading}</View> : null}
       <View style={styles.main}>
         <Text variant="body" weight="500" tone={destructive ? "negative" : "default"} numberOfLines={1}>
@@ -86,6 +78,27 @@ export function ListRow({
       ) : null}
       {trailing}
       {showChevron ? <ChevronRight size={20} color={c.textMuted} strokeWidth={1.75} /> : null}
+    </>
+  );
+
+  // No default label: the row groups its children, so the screen reader reads
+  // title, subtitle, value and trailing content (e.g. an Amount) together.
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={accessibilityLabel} style={[rowStyle, style]}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [rowStyle, { opacity: pressed ? 0.7 : 1 }, style]}
+    >
+      {content}
     </Pressable>
   );
 }
