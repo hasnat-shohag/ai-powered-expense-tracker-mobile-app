@@ -26,7 +26,7 @@ pnpm lint        # no-op stub, no linter configured
 ## Deploying
 
 - **A push to `main` deploys the API to production** on Vercel (project root `apps/api`). Ask before pushing to `main`.
-- The mobile app is not deployed by a push. It needs an EAS build and a reinstall; bump `versionCode` in `app.json`.
+- The mobile app is not deployed by a push. It needs an EAS build and a reinstall. The `production` profile raises `versionCode` in `app.json` by itself, so do not bump it by hand; commit the change after the build starts.
 - Database migrations are hand-written SQL in `apps/api/migrations/`, numbered and idempotent, applied manually to Neon before the API that needs them is deployed. Back up (a Neon branch) first.
 - Installed APKs can lag behind the API, so keep request and response changes backward compatible (see `noteProvided` in `api/sync.ts` and `allowPartial` in `api/parse.ts`).
 - Vercel Hobby allows 12 functions; `apps/api/api/` has 9 files. Admin routes share `api/admin/[resource].ts` for this reason.
