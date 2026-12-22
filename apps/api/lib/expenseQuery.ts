@@ -34,8 +34,7 @@ export function expenseConditions(
   if (q.search) {
     const needle = `%${q.search}%`;
     const match = or(
-      ilike(expenses.merchant, needle),
-      ilike(expenses.description, needle),
+      ilike(expenses.note, needle),
       ilike(expenses.category, needle),
       ilike(expenses.rawInput, needle),
     );
@@ -58,8 +57,7 @@ export function rowToExpense(r: typeof expenses.$inferSelect): Expense {
     amount: Number(r.amount),
     currency: r.currency,
     category: r.category,
-    merchant: r.merchant,
-    description: r.description,
+    note: r.note,
     paymentMethod: r.paymentMethod,
     source: r.source,
     rawInput: r.rawInput,

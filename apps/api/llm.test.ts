@@ -32,7 +32,7 @@ describe("parseExpenses", () => {
       vi.fn(async () =>
         mockChat(
           JSON.stringify([
-            { amount: 250, currency: "BDT", category: "food", merchant: "Cafe", description: "", paymentMethod: "cash", spentAt: "2026-09-25T08:00:00Z" },
+            { amount: 250, currency: "BDT", category: "food", note: "Cafe", paymentMethod: "cash", spentAt: "2026-09-25T08:00:00Z" },
           ]),
         ),
       ),
@@ -70,5 +70,16 @@ describe("parseExpenses", () => {
     await expect(
       parseExpenses({ text: "x", nowIso: "2026-09-25T09:00:00Z", tz: "Asia/Dhaka" }),
     ).rejects.toThrow(/LLM parse failed/);
+  });
+});
+
+describe("systemPrompt", () => {
+  it("asks for note and not merchant", async () => {
+    const { systemPrompt } = await import("./lib/llm.js");
+    const p = systemPrompt("2026-09-25T09:00:00Z", "Asia/Dhaka");
+    expect(p).toContain("note:string");
+    expect(p).toContain("≤ 8 words");
+    expect(p).not.toContain("merchant");
+    expect(p).not.toContain("description");
   });
 });

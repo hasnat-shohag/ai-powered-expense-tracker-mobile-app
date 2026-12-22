@@ -26,13 +26,13 @@ const chatResponseSchema = z.object({
  * ("yesterday", "lunch today") resolve to absolute UTC instants. The model must
  * return a JSON array — one object per line item / product.
  */
-function systemPrompt(nowIso: string, tz: string): string {
+export function systemPrompt(nowIso: string, tz: string): string {
   return [
     "You extract expenses from user input (typed text, transcribed speech, or a receipt photo).",
     `The current time is ${nowIso} and the user's timezone is ${tz}.`,
     "Resolve any relative date/time to an absolute ISO-8601 UTC instant for `spentAt`.",
     "Return ONLY a JSON array. Each distinct product / line item is its own object.",
-    "Each object: { amount:number, currency:string, category:string, merchant:string, description:string, paymentMethod:string|null, spentAt:string (ISO-8601 UTC) }.",
+    "Each object: { amount:number, currency:string, category:string, note:string (what/where, ≤ 8 words, empty if unknown), paymentMethod:string|null, spentAt:string (ISO-8601 UTC) }.",
     "Default currency to BDT when not stated. Choose a concise, sensible category. Use null for paymentMethod when not mentioned.",
     "No prose, no markdown fences — just the JSON array.",
   ].join("\n");

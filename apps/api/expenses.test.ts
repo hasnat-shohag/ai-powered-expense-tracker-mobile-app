@@ -41,8 +41,7 @@ const dbExpense = (id: string, spentAt: string) => ({
   amount: "100.00",
   currency: "BDT",
   category: "food",
-  merchant: "Cafe",
-  description: "",
+  note: "Cafe",
   paymentMethod: "cash",
   source: "text",
   rawInput: "lunch",
@@ -145,3 +144,18 @@ function handlerGet(
 ) {
   return handler({ method: "GET", query } as unknown as VercelRequest, res);
 }
+
+describe("expenseConditions search", () => {
+  it("matches note, category and raw_input, not merchant", async () => {
+    const { PgDialect } = await import("drizzle-orm/pg-core");
+    const { and } = await import("drizzle-orm");
+    const { expenseConditions } = await import("./lib/expenseQuery.js");
+    const q = new PgDialect().sqlToQuery(
+      and(...expenseConditions("u", { search: "star" } as never, "Asia/Dhaka"))!,
+    );
+    expect(q.sql).toContain('"note"');
+    expect(q.sql).toContain('"raw_input"');
+    expect(q.sql).not.toContain("merchant");
+    expect(q.sql).not.toContain("description");
+  });
+});

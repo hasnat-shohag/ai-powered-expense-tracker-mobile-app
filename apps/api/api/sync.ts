@@ -39,33 +39,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     // ---- Push: apply each op with an updated_at-guarded upsert. ----
-    for (const { op, expense } of parsed.data.ops) {
-      const row = toRow(expense, op === "delete", auth.ownerId);
+    const rawOps = Array.isArray((req.body as { ops?: unknown })?.ops)
+      ? ((req.body as { ops: unknown[] }).ops)
+      : [];
+    for (const [i, op] of parsed.data.ops.entries()) {
+      // Zod defaults `note` to "", so ask the raw body whether it was sent.
+      const rawExpense = (rawOps[i] as { expense?: object } | undefined)?.expense;
+      const noteProvided = !!rawExpense && "note" in rawExpense;
+      const { insert, update } = toUpsertValues(op, auth.ownerId, noteProvided);
       await db
         .insert(expenses)
-        .values(row)
+        .values(insert)
         .onConflictDoUpdate({
           target: expenses.id,
-          set: {
-            groupId: row.groupId,
-            amount: row.amount,
-            currency: row.currency,
-            category: row.category,
-            merchant: row.merchant,
-            description: row.description,
-            paymentMethod: row.paymentMethod,
-            source: row.source,
-            rawInput: row.rawInput,
-            receiptKey: row.receiptKey,
-            spentAt: row.spentAt,
-            updatedAt: row.updatedAt,
-            deletedAt: row.deletedAt,
-          },
+          set: update,
           // Last-write-wins, owner-guarded: only the owner may overwrite, and
           // only with a newer row. A guessed foreign `id` is a silent no-op.
           setWhere: and(
             eq(expenses.ownerId, auth.ownerId),
-            sql`${expenses.updatedAt} <= ${row.updatedAt}`,
+            sql`${expenses.updatedAt} <= ${insert.updatedAt}`,
           ),
         });
     }
@@ -95,17 +87,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 }
 
-/** Wire Expense → DB insert values, owner stamped server-side. */
-function toRow(e: Expense, isDelete: boolean, ownerId: string) {
-  return {
+/**
+ * Wire op → insert values + conflict-update set, owner stamped server-side.
+ * `noteProvided` says whether the raw client payload carried a `note` key: a
+ * legacy client (merchant/description, no note) must not wipe an existing note
+ * on update, though a fresh insert still gets `note = ""`.
+ */
+export function toUpsertValues(
+  { op, expense: e }: { op: string; expense: Expense },
+  ownerId: string,
+  noteProvided: boolean,
+) {
+  const insert = {
     id: e.id,
     ownerId,
     groupId: e.groupId,
     amount: e.amount.toFixed(2),
     currency: e.currency,
     category: e.category,
-    merchant: e.merchant,
-    description: e.description,
+    note: e.note ?? "",
     paymentMethod: e.paymentMethod,
     source: e.source,
     rawInput: e.rawInput,
@@ -113,12 +113,19 @@ function toRow(e: Expense, isDelete: boolean, ownerId: string) {
     spentAt: new Date(e.spentAt),
     createdAt: new Date(e.createdAt),
     updatedAt: new Date(e.updatedAt),
-    deletedAt: isDelete
-      ? new Date(e.deletedAt ?? e.updatedAt)
-      : e.deletedAt
-        ? new Date(e.deletedAt)
-        : null,
+    deletedAt:
+      op === "delete"
+        ? new Date(e.deletedAt ?? e.updatedAt)
+        : e.deletedAt
+          ? new Date(e.deletedAt)
+          : null,
   };
+  const { id: _id, ownerId: _o, createdAt: _c, note, ...rest } = insert;
+  const update: Omit<typeof insert, "id" | "ownerId" | "createdAt" | "note"> & {
+    note?: string;
+  } = rest;
+  if (noteProvided) update.note = note;
+  return { insert, update };
 }
 
 /** DB row → wire Expense (validated; owner_id is stripped by the schema). */
@@ -129,8 +136,7 @@ function fromRow(r: typeof expenses.$inferSelect): Expense {
     amount: Number(r.amount),
     currency: r.currency,
     category: r.category,
-    merchant: r.merchant,
-    description: r.description,
+    note: r.note,
     paymentMethod: r.paymentMethod,
     source: r.source,
     rawInput: r.rawInput,
