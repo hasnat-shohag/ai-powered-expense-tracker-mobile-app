@@ -69,18 +69,49 @@ export function clampRange(
 
 const isEmpty = (r: TimeRange) => r.from.getTime() >= r.to.getTime();
 
+/**
+ * Signals for the model when the range changed the requested window:
+ * `clamped` = narrowed, `outsideRange` = nothing of it is inside the range.
+ * Only present when true, so "no spending" stays distinguishable from
+ * "you asked about a period outside the selected range".
+ */
+export interface ClampFlags {
+  clamped?: true;
+  outsideRange?: true;
+}
+
+export function clampFlags(
+  args: { from?: string | Date; to?: string | Date },
+  range: TimeRange,
+): ClampFlags {
+  const r = clampRange(args, range);
+  const narrowed =
+    (args.from !== undefined && new Date(args.from).getTime() < range.from.getTime()) ||
+    (args.to !== undefined && new Date(args.to).getTime() > range.to.getTime());
+  return {
+    ...(narrowed || isEmpty(r) ? { clamped: true as const } : {}),
+    ...(isEmpty(r) ? { outsideRange: true as const } : {}),
+  };
+}
+
 /** Escape LIKE/ILIKE wildcards so user text matches literally (backslash is PG's default escape). */
 export function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
-/** Owner + tombstone + clamped-range conditions, plus optional extras. */
+/**
+ * Owner + tombstone + clamped-range conditions. The category match is
+ * case-insensitive here (the model may say "food" for "Food"), unlike the
+ * exact filter of /api/expenses, which is left unchanged.
+ */
 function scoped(ownerId: string, r: TimeRange, category?: string): SQL[] {
-  return expenseConditions(
+  const conds = expenseConditions(
     ownerId,
-    { from: r.from.toISOString(), to: r.to.toISOString(), category, limit: 1 },
+    { from: r.from.toISOString(), to: r.to.toISOString(), limit: 1 },
     DEFAULT_TZ, // unused without `month`
   );
+  if (category) conds.push(sql`lower(${expenses.category}) = lower(${category})`);
+  return conds;
 }
 
 const num = (v: unknown): number => {
@@ -102,6 +133,10 @@ export function totalSpendQuery(ownerId: string, range: TimeRange, args: TotalSp
 }
 
 const TRUNC = { day: "day", week: "week", month: "month" } as const;
+
+/** Bucket caps: time keys keep the most recent N buckets, in date order. */
+export const BUCKET_CAP = { category: MAX_BARS, paymentMethod: MAX_BARS, day: 31, week: 26, month: 24 } as const;
+const isTimeKey = (by: BreakdownArgs["by"]) => by === "day" || by === "week" || by === "month";
 
 export function breakdownQuery(
   ownerId: string,
@@ -126,10 +161,12 @@ export function breakdownQuery(
       .select({ key, total: sql<string>`coalesce(sum(${expenses.amount}), 0)` })
       .from(expenses)
       .where(and(...scoped(ownerId, r)))
-      // Ordinal: a repeated tz bind param would not match the SELECT expression.
+      // Ordinals: a repeated tz bind param would not match the SELECT expression.
       .groupBy(sql`1`)
-      .orderBy(desc(sql`sum(${expenses.amount})`))
-      .limit(MAX_BARS)
+      // Time keys: newest buckets first (reversed to date order after fetch).
+      // Others: largest first. One extra row detects truncation.
+      .orderBy(isTimeKey(args.by) ? desc(sql`1`) : desc(sql`sum(${expenses.amount})`))
+      .limit(BUCKET_CAP[args.by] + 1)
   );
 }
 
@@ -161,10 +198,11 @@ export async function totalSpend(
   ownerId: string,
   range: TimeRange,
   args: TotalSpendArgs,
-): Promise<{ total: number; count: number }> {
-  if (isEmpty(clampRange(args, range))) return { total: 0, count: 0 };
+): Promise<{ total: number; count: number } & ClampFlags> {
+  const flags = clampFlags(args, range);
+  if (isEmpty(clampRange(args, range))) return { total: 0, count: 0, ...flags };
   const rows = await totalSpendQuery(ownerId, range, args);
-  return { total: num(rows[0]?.total), count: num(rows[0]?.count) };
+  return { total: num(rows[0]?.total), count: num(rows[0]?.count), ...flags };
 }
 
 export async function breakdown(
@@ -172,36 +210,48 @@ export async function breakdown(
   range: TimeRange,
   args: BreakdownArgs,
   tz: string = DEFAULT_TZ,
-): Promise<{ key: string; total: number }[]> {
-  if (isEmpty(clampRange(args, range))) return [];
-  const rows = await breakdownQuery(ownerId, range, args, tz);
-  return rows
-    .map((r) => ({ key: String(r.key ?? "unknown"), total: num(r.total) }))
-    .sort((x, y) => y.total - x.total)
-    .slice(0, MAX_BARS);
+): Promise<{ items: { key: string; total: number }[]; truncated: boolean } & ClampFlags> {
+  const flags = clampFlags(args, range);
+  if (isEmpty(clampRange(args, range))) return { items: [], truncated: false, ...flags };
+  const cap = BUCKET_CAP[args.by];
+  const rows = (await breakdownQuery(ownerId, range, args, tz)).map((r) => ({
+    key: String(r.key ?? "unknown"),
+    total: num(r.total),
+  }));
+  const truncated = rows.length > cap;
+  const items = isTimeKey(args.by)
+    ? // Most recent `cap` buckets, then chronological (keys sort as dates).
+      rows
+        .sort((x, y) => (x.key < y.key ? 1 : x.key > y.key ? -1 : 0))
+        .slice(0, cap)
+        .reverse()
+    : rows.sort((x, y) => y.total - x.total).slice(0, cap);
+  return { items, truncated, ...flags };
 }
 
 export async function topExpenses(
   ownerId: string,
   range: TimeRange,
   args: TopExpensesArgs,
-): Promise<Expense[]> {
-  if (isEmpty(clampRange(args, range))) return [];
+): Promise<{ items: Expense[] } & ClampFlags> {
+  const flags = clampFlags(args, range);
+  if (isEmpty(clampRange(args, range))) return { items: [], ...flags };
   const rows = await topExpensesQuery(ownerId, range, args);
-  return rows.slice(0, MAX_TOOL_ROWS).map(rowToExpense);
+  return { items: rows.slice(0, MAX_TOOL_ROWS).map(rowToExpense), ...flags };
 }
 
 export async function searchExpenses(
   ownerId: string,
   range: TimeRange,
   args: SearchExpensesArgs,
-): Promise<Expense[]> {
-  if (isEmpty(clampRange(args, range))) return [];
+): Promise<{ items: Expense[] } & ClampFlags> {
+  const flags = clampFlags(args, range);
+  if (isEmpty(clampRange(args, range))) return { items: [], ...flags };
   const rows = await searchExpensesQuery(ownerId, range, args);
-  return rows.slice(0, MAX_TOOL_ROWS).map(rowToExpense);
+  return { items: rows.slice(0, MAX_TOOL_ROWS).map(rowToExpense), ...flags };
 }
 
-export interface PeriodTotal {
+export interface PeriodTotal extends ClampFlags {
   from: string;
   to: string;
   total: number;
@@ -209,8 +259,9 @@ export interface PeriodTotal {
 }
 
 /**
- * Totals for period A and baseline B (each clamped to the range) and A's
- * change vs B in percent (one decimal); null when B is zero.
+ * Totals for period A and baseline B (each clamped to the range, with
+ * `clamped`/`outsideRange` flags) and A's change vs B in percent (one
+ * decimal); null when B is zero.
  */
 export async function comparePeriods(
   ownerId: string,
@@ -220,7 +271,7 @@ export async function comparePeriods(
   const period = async (from: string, to: string): Promise<PeriodTotal> => {
     const r = clampRange({ from, to }, range);
     const t = await totalSpend(ownerId, r, {});
-    return { from: r.from.toISOString(), to: r.to.toISOString(), ...t };
+    return { from: r.from.toISOString(), to: r.to.toISOString(), ...t, ...clampFlags({ from, to }, range) };
   };
   const a = await period(args.aFrom, args.aTo);
   const b = await period(args.bFrom, args.bTo);

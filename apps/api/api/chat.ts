@@ -55,7 +55,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       tz: settings.defaults.timezone || "Asia/Dhaka",
       range,
       messages,
-      llm: (msgs, tools) => chatCompletionWithTools(config, msgs, tools),
+      llm: (msgs, tools, opts) => chatCompletionWithTools(config, msgs, tools, opts),
     });
     return sendJson(res, 200, body);
   } catch (err) {

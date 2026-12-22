@@ -177,3 +177,41 @@ describe("chatCompletionWithTools", () => {
     expect(String(err)).not.toContain(CONFIG.apiKey);
   });
 });
+
+describe("chatCompletionWithTools timeout", () => {
+  it("aborts a hung provider call and reports a timeout without the key", async () => {
+    const { chatCompletionWithTools } = await import("./lib/llm.js");
+    const fetchMock = vi.fn(
+      (_url: string, init: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          init.signal.addEventListener("abort", () => reject(init.signal.reason));
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const err = await chatCompletionWithTools(CONFIG, [{ role: "user", content: "hi" }], [], {
+      timeoutMs: 20,
+    }).catch((e: Error) => e);
+    expect(String(err)).toContain("timed out after 20ms");
+    expect(String(err)).not.toContain(CONFIG.apiKey);
+    expect((fetchMock.mock.calls[0] as unknown as [string, { signal: AbortSignal }])[1].signal).toBeInstanceOf(
+      AbortSignal,
+    );
+  });
+
+  it("sends tool_choice when given with tools", async () => {
+    const { chatCompletionWithTools } = await import("./lib/llm.js");
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ choices: [{ message: { content: "done" } }] }),
+      text: async () => "",
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const tools = [
+      { type: "function" as const, function: { name: "t", description: "d", parameters: { type: "object" } } },
+    ];
+    await chatCompletionWithTools(CONFIG, [{ role: "user", content: "hi" }], tools, { toolChoice: "none" });
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(body.tool_choice).toBe("none");
+  });
+});

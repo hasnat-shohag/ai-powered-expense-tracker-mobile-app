@@ -68,16 +68,49 @@ describe("runChatAgent", () => {
     expect(second.some((m) => m.role === "assistant" && "tool_calls" in m)).toBe(true);
   });
 
-  it("(b) stops after 4 tool rounds and returns the fallback reply with blocks so far", async () => {
+  it("(b) a model that keeps calling tools is bounded: round 4 gets tool_choice none, then the fallback", async () => {
     for (let i = 0; i < 4; i++) h.queue.push([{ total: "10", count: 1 }]);
     const llm = vi.fn<Llm>(async () => ({ content: "", toolCalls: [call("totalSpend", {})] }));
 
     const out = await runChatAgent({ ...base, llm });
 
     expect(llm).toHaveBeenCalledTimes(4);
+    expect(llm.mock.calls.map((c) => c[2]?.toolChoice)).toEqual(["auto", "auto", "auto", "none"]);
     expect(out.reply).toBe(FALLBACK_REPLY);
     expect(out.reply).toBe("I couldn't finish that. Try a narrower question.");
-    expect(out.blocks).toHaveLength(4);
+    // Tools ran in rounds 1-3 only; the round-4 call is not executed.
+    expect(out.blocks).toHaveLength(3);
+    expect(h.queue).toHaveLength(1);
+  });
+
+  it("the final no-tool round answers from the results it already has", async () => {
+    for (let i = 0; i < 3; i++) h.queue.push([{ total: "10", count: 1 }]);
+    const llm = vi
+      .fn<Llm>()
+      .mockResolvedValueOnce({ content: "", toolCalls: [call("totalSpend", {}, "c1")] })
+      .mockResolvedValueOnce({ content: "", toolCalls: [call("totalSpend", {}, "c2")] })
+      .mockResolvedValueOnce({ content: "", toolCalls: [call("totalSpend", {}, "c3")] })
+      .mockResolvedValueOnce({ content: "You spent 30 BDT.", toolCalls: [] });
+
+    const out = await runChatAgent({ ...base, llm });
+
+    expect(out.reply).toBe("You spent 30 BDT.");
+    expect(out.blocks).toHaveLength(3);
+    // Every executed tool result was in front of the model on the last call.
+    const last = llm.mock.calls[3]!;
+    expect(last[2]).toEqual({ toolChoice: "none" });
+    expect(toolMessages(last[0]).map((t) => t.tool_call_id)).toEqual(["c1", "c2", "c3"]);
+  });
+
+  it("a failed final round returns the fallback with the blocks so far, not an error", async () => {
+    for (let i = 0; i < 3; i++) h.queue.push([{ total: "10", count: 1 }]);
+    const llm = vi.fn<Llm>(async (_m, _t, opts) => {
+      if (opts?.toolChoice === "none") throw new Error("LLM request timed out after 12000ms");
+      return { content: "", toolCalls: [call("totalSpend", {})] };
+    });
+    const out = await runChatAgent({ ...base, llm });
+    expect(out).toMatchObject({ reply: FALLBACK_REPLY });
+    expect(out.blocks).toHaveLength(3);
   });
 
   it("(c) an unknown tool name goes back to the model as a tool error, not a throw", async () => {
@@ -143,6 +176,90 @@ describe("runChatAgent", () => {
     const out = await runChatAgent({ ...base, llm });
     expect(out.blocks[0]).toMatchObject({ type: "metric", value: 0 });
     expect(h.queue).toHaveLength(1);
+    // Distinguishable from "no spending": the model is told the window was outside.
+    expect(JSON.parse(toolMessages(llm.mock.calls[1]![0])[0]!.content)).toMatchObject({
+      total: 0,
+      clamped: true,
+      outsideRange: true,
+    });
+  });
+
+  it("comparePeriods flags a baseline outside the range instead of reporting no spending", async () => {
+    h.queue.push([{ total: "500", count: 4 }]); // only period A is queried
+    const llm = vi
+      .fn<Llm>()
+      .mockResolvedValueOnce({
+        content: "",
+        toolCalls: [
+          call("comparePeriods", {
+            aFrom: "2026-12-01T00:00:00+06:00",
+            aTo: "2027-01-01T00:00:00+06:00",
+            bFrom: "2026-11-01T00:00:00+06:00",
+            bTo: "2026-12-01T00:00:00+06:00",
+          }),
+        ],
+      })
+      .mockResolvedValueOnce({ content: "Last month is outside the range.", toolCalls: [] });
+
+    await runChatAgent({ ...base, llm });
+    const result = JSON.parse(toolMessages(llm.mock.calls[1]![0])[0]!.content);
+    expect(result.a).toMatchObject({ total: 500 });
+    expect(result.a).not.toHaveProperty("clamped");
+    expect(result.b).toMatchObject({ total: 0, clamped: true, outsideRange: true });
+    expect(result.deltaPct).toBeNull();
+  });
+
+  it("flags a window that was only narrowed as clamped, not outside", async () => {
+    h.queue.push([{ total: "5", count: 1 }]);
+    const llm = vi
+      .fn<Llm>()
+      .mockResolvedValueOnce({
+        content: "",
+        toolCalls: [call("totalSpend", { from: "2026-11-15T00:00:00Z", to: "2026-12-10T00:00:00Z" })],
+      })
+      .mockResolvedValueOnce({ content: "ok", toolCalls: [] });
+    await runChatAgent({ ...base, llm });
+    const result = JSON.parse(toolMessages(llm.mock.calls[1]![0])[0]!.content);
+    expect(result).toMatchObject({ total: 5, clamped: true });
+    expect(result).not.toHaveProperty("outsideRange");
+  });
+
+  it("time-key breakdowns come out chronological, newest buckets kept, with a truncated flag", async () => {
+    // DB returns newest-first (order by key desc), one extra row past the cap of 24.
+    const months = Array.from({ length: 25 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 11 - i, 1));
+      return { key: d.toISOString().slice(0, 7), total: String(100 + i) };
+    });
+    h.queue.push(months);
+    const llm = vi
+      .fn<Llm>()
+      .mockResolvedValueOnce({ content: "", toolCalls: [call("breakdown", { by: "month" })] })
+      .mockResolvedValueOnce({ content: "ok", toolCalls: [] });
+
+    const out = await runChatAgent({ ...base, llm });
+    const bars = out.blocks[0] as Extract<(typeof out.blocks)[number], { type: "bars" }>;
+    expect(bars.items).toHaveLength(24);
+    expect(bars.items[0]!.key).toBe("2025-01");
+    expect(bars.items[23]!.key).toBe("2026-12");
+    const keys = bars.items.map((i) => i.key);
+    expect(keys).toEqual([...keys].sort());
+    expect(JSON.parse(toolMessages(llm.mock.calls[1]![0])[0]!.content)).toMatchObject({ truncated: true });
+  });
+
+  it("a short time breakdown is chronological and not truncated", async () => {
+    h.queue.push([
+      { key: "2026-12", total: "50" },
+      { key: "2026-10", total: "900" },
+      { key: "2026-11", total: "10" },
+    ]);
+    const llm = vi
+      .fn<Llm>()
+      .mockResolvedValueOnce({ content: "", toolCalls: [call("breakdown", { by: "month" })] })
+      .mockResolvedValueOnce({ content: "ok", toolCalls: [] });
+    const out = await runChatAgent({ ...base, llm });
+    const bars = out.blocks[0] as Extract<(typeof out.blocks)[number], { type: "bars" }>;
+    expect(bars.items.map((i) => i.key)).toEqual(["2026-10", "2026-11", "2026-12"]);
+    expect(JSON.parse(toolMessages(llm.mock.calls[1]![0])[0]!.content)).toMatchObject({ truncated: false });
   });
 
   it("maps breakdown to bars, top/search to expenses, compare to a metric with deltaPct", async () => {
@@ -231,6 +348,9 @@ describe("runChatAgent", () => {
     expect(text).toContain(range.from.toISOString());
     expect(text).toContain("BDT");
     expect(text).toMatch(/only from tool results/i);
+    expect(text).toContain(
+      "If a requested period falls outside the selected range, say so and suggest widening the range.",
+    );
     expect(msgs[1]).toEqual(base.messages[0]);
     expect(tools.map((t) => t.function.name).sort()).toEqual(
       ["breakdown", "comparePeriods", "searchExpenses", "topExpenses", "totalSpend"].sort(),
@@ -242,5 +362,24 @@ describe("runChatAgent", () => {
       throw new Error("LLM HTTP 500");
     });
     await expect(runChatAgent({ ...base, llm })).rejects.toBeInstanceOf(LlmCallError);
+  });
+});
+
+describe("runChatAgent with the real LLM client", () => {
+  it("maps a provider timeout on the first round to LlmCallError (handler → 502)", async () => {
+    const { chatCompletionWithTools } = await import("./lib/llm.js");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            init.signal.addEventListener("abort", () => reject(init.signal.reason));
+          }),
+      ),
+    );
+    const config = { baseUrl: "https://llm.test/v1", apiKey: "sk-x-123456", model: "m", temperature: 0 };
+    const llm: Llm = (m, t, o) => chatCompletionWithTools(config, m, t, { ...o, timeoutMs: 20 });
+    await expect(runChatAgent({ ...base, llm })).rejects.toBeInstanceOf(LlmCallError);
+    vi.unstubAllGlobals();
   });
 });

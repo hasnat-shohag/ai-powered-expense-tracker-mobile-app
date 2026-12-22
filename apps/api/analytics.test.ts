@@ -80,9 +80,26 @@ describe("tool SQL is owner-scoped and range-clamped", () => {
     );
   });
 
-  it("totalSpend with a category filter", () => {
-    const { params } = expectScoped(a.totalSpendQuery(OWNER, range, { category: "Food" }));
-    expect(params).toContain("Food");
+  it("totalSpend with a category filter matches case-insensitively", () => {
+    const { sql, params } = expectScoped(a.totalSpendQuery(OWNER, range, { category: "food" }));
+    expect(sql).toMatch(/lower\("expenses"\."category"\) = lower\(\$\d+\)/);
+    expect(params).toContain("food");
+  });
+
+  it("topExpenses category filter is case-insensitive too", () => {
+    const { sql } = expectScoped(a.topExpensesQuery(OWNER, range, { category: "FOOD" }));
+    expect(sql).toMatch(/lower\("expenses"\."category"\) = lower\(\$\d+\)/);
+  });
+
+  it("time breakdowns order by bucket key desc with cap+1; categories by total with 13", () => {
+    const day = a.breakdownQuery(OWNER, range, { by: "day" }, "Asia/Dhaka").toSQL();
+    expect(day.sql).toMatch(/order by 1 desc/i);
+    expect(day.params).toContain(32);
+    expect(a.breakdownQuery(OWNER, range, { by: "week" }, "Asia/Dhaka").toSQL().params).toContain(27);
+    expect(a.breakdownQuery(OWNER, range, { by: "month" }, "Asia/Dhaka").toSQL().params).toContain(25);
+    const cat = a.breakdownQuery(OWNER, range, { by: "category" }, "Asia/Dhaka").toSQL();
+    expect(cat.sql).toMatch(/order by sum\("expenses"\."amount"\) desc/i);
+    expect(cat.params).toContain(13);
   });
 
   it("topExpenses clamps the limit to 10", () => {
@@ -105,6 +122,19 @@ describe("tool SQL is owner-scoped and range-clamped", () => {
       .toSQL();
     const dates = params.filter((p): p is string => typeof p === "string" && /^\d{4}-/.test(p));
     expect(dates).toEqual([range.from.toISOString(), range.to.toISOString()]);
+  });
+});
+
+describe("clampFlags", () => {
+  it("is empty when no window is requested or it fits", () => {
+    expect(a.clampFlags({}, range)).toEqual({});
+    expect(a.clampFlags({ from: "2026-12-10T00:00:00Z" }, range)).toEqual({});
+  });
+  it("marks a narrowed window as clamped and a disjoint one as outsideRange", () => {
+    expect(a.clampFlags({ from: "2026-11-01T00:00:00Z" }, range)).toEqual({ clamped: true });
+    expect(
+      a.clampFlags({ from: "2026-11-01T00:00:00Z", to: "2026-11-20T00:00:00Z" }, range),
+    ).toEqual({ clamped: true, outsideRange: true });
   });
 });
 

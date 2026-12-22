@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { ChatBlock, ChatRequest, ChatResponse, Expense } from "@expense/shared";
-import type { AgentMessage, Completion, ToolCall, ToolDef } from "./llm.js";
+import type { AgentMessage, Completion, CompletionOptions, ToolCall, ToolDef } from "./llm.js";
 import {
   breakdown,
   breakdownArgs,
@@ -20,10 +20,12 @@ import { dhakaDay } from "./askUsage.js";
  * The Ask tool-calling loop. The model sees the user's question, the chosen
  * range and five fixed tools (lib/analytics.ts); it never writes SQL. Each
  * tool result goes back to the model as JSON and is also turned into a
- * `ChatBlock` for the client. Bounded: at most 4 tool rounds, 6 tool calls per
- * round, 6 blocks per response.
+ * `ChatBlock` for the client. Bounded: at most 4 model rounds. Rounds 1-3 may
+ * call tools; round 4 is offered the tools with tool_choice "none", so the
+ * model must answer from the results it has (every tool result is seen).
+ * At most 6 tool calls per round and 6 blocks per response.
  */
-export const MAX_TOOL_ROUNDS = 4;
+export const MAX_ROUNDS = 4;
 export const MAX_CALLS_PER_ROUND = 6;
 export const MAX_BLOCKS = 6;
 export const CURRENCY = "BDT";
@@ -37,7 +39,11 @@ export class LlmCallError extends Error {
   }
 }
 
-export type LlmFn = (messages: AgentMessage[], tools: ToolDef[]) => Promise<Completion>;
+export type LlmFn = (
+  messages: AgentMessage[],
+  tools: ToolDef[],
+  opts?: Pick<CompletionOptions, "toolChoice">,
+) => Promise<Completion>;
 
 export interface ChatAgentContext {
   ownerId: string;
@@ -127,7 +133,7 @@ const TOOLS: Record<string, AnyTool> = {
   breakdown: tool({
     def: fn(
       "breakdown",
-      "Spending grouped by category, payment method, or local day/week/month. Largest first, at most 12 groups.",
+      "Spending grouped by category or payment method (largest first, at most 12 groups), or by local day/week/month (in date order, the most recent 31 days / 26 weeks / 24 months). truncated: true means older or smaller groups were left out, so the items do not add up to the total; use totalSpend for totals.",
       {
         by: { type: "string", enum: ["category", "paymentMethod", "day", "week", "month"] },
         from: dateProp("Window start"),
@@ -137,9 +143,10 @@ const TOOLS: Record<string, AnyTool> = {
     ),
     args: breakdownArgs,
     run: async (ctx, a) => {
-      const items = await breakdown(ctx.ownerId, ctx.range, a, ctx.tz);
+      const r = await breakdown(ctx.ownerId, ctx.range, a, ctx.tz);
+      const items = r.items;
       return {
-        result: { by: a.by, items, currency: CURRENCY },
+        result: { by: a.by, ...r, currency: CURRENCY },
         block: items.length > 0 ? { type: "bars", title: BAR_TITLES[a.by], items } : null,
       };
     },
@@ -153,9 +160,9 @@ const TOOLS: Record<string, AnyTool> = {
     }),
     args: topExpensesArgs,
     run: async (ctx, a) => {
-      const items = await topExpenses(ctx.ownerId, ctx.range, a);
+      const { items, ...flags } = await topExpenses(ctx.ownerId, ctx.range, a);
       return {
-        result: { items: items.map(forModel) },
+        result: { items: items.map(forModel), ...flags },
         block: items.length > 0 ? { type: "expenses", items } : null,
       };
     },
@@ -174,9 +181,9 @@ const TOOLS: Record<string, AnyTool> = {
     ),
     args: searchExpensesArgs,
     run: async (ctx, a) => {
-      const items = await searchExpenses(ctx.ownerId, ctx.range, a);
+      const { items, ...flags } = await searchExpenses(ctx.ownerId, ctx.range, a);
       return {
-        result: { items: items.map(forModel) },
+        result: { items: items.map(forModel), ...flags },
         block: items.length > 0 ? { type: "expenses", items } : null,
       };
     },
@@ -254,10 +261,11 @@ export function chatSystemPrompt(now: Date, tz: string, range: TimeRange): strin
     "You answer questions about the user's own expenses, using the tools provided.",
     `Today is ${localDay(now, tz)} in timezone ${tz} (current time ${now.toISOString()}).`,
     `The selected range is ${range.from.toISOString()} (inclusive) to ${range.to.toISOString()} (exclusive), local dates ${localDay(range.from, tz)} to ${localDay(new Date(range.to.getTime() - 1), tz)}.`,
-    "Tool dates are ISO-8601 with offset. Anything outside the selected range is clamped to it.",
+    "Tool dates are ISO-8601 with offset. Anything outside the selected range is clamped to it; results then carry clamped: true, or outsideRange: true when none of the requested period is inside the range.",
+    "If a requested period falls outside the selected range, say so and suggest widening the range.",
     "Answer only from tool results. Never guess or invent numbers.",
     `Amounts are in ${CURRENCY}. Keep answers short: one to three plain sentences. No emoji, no exclamation marks.`,
-    "If the tools show zero or nothing, say there is no spending for that in the selected range.",
+    "If the tools show zero or nothing for a period inside the range, say there is no spending for that in the selected range.",
     "If a question is outside this data, say so briefly.",
   ].join("\n");
 }
@@ -270,16 +278,24 @@ export async function runChatAgent(ctx: ChatAgentContext): Promise<ChatResponse>
   ];
   const blocks: ChatBlock[] = [];
 
-  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+  for (let round = 1; round <= MAX_ROUNDS; round++) {
+    const final = round === MAX_ROUNDS;
     let completion: Completion;
     try {
-      completion = await ctx.llm(messages, TOOL_DEFS);
+      completion = await ctx.llm(messages, TOOL_DEFS, { toolChoice: final ? "none" : "auto" });
     } catch (err) {
+      // Tool results already exist on the last round: answer calmly with them.
+      if (final) {
+        console.error("[chat] final llm round failed");
+        return { reply: FALLBACK_REPLY, blocks };
+      }
       throw new LlmCallError(err);
     }
 
-    if (completion.toolCalls.length === 0) {
-      return { reply: completion.content.trim() || FALLBACK_REPLY, blocks };
+    const text = completion.content.trim();
+    if (completion.toolCalls.length === 0 || final) {
+      // On the final round any tool calls are ignored (tool_choice "none").
+      return { reply: text || FALLBACK_REPLY, blocks };
     }
 
     messages.push({
@@ -301,5 +317,5 @@ export async function runChatAgent(ctx: ChatAgentContext): Promise<ChatResponse>
     }
   }
 
-  return { reply: FALLBACK_REPLY, blocks };
+  return { reply: FALLBACK_REPLY, blocks }; // unreachable: the final round returns
 }

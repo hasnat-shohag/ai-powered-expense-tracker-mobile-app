@@ -181,9 +181,23 @@ export async function parseExpenses(
 export async function chatCompletion(
   config: LlmConfig,
   messages: ChatMessage[],
-  opts: { maxTokens?: number } = {},
+  opts: { maxTokens?: number; timeoutMs?: number } = {},
 ): Promise<string> {
-  return (await chatCompletionWithTools(config, messages, [], opts)).content;
+  // Parse (incl. vision receipts) gets a longer budget than an Ask round.
+  const timeoutMs = opts.timeoutMs ?? PARSE_TIMEOUT_MS;
+  return (await chatCompletionWithTools(config, messages, [], { ...opts, timeoutMs })).content;
+}
+
+/** Per-call timeouts. Ask makes up to 4 sequential calls inside a 60s function. */
+export const CHAT_TIMEOUT_MS = 12_000;
+export const PARSE_TIMEOUT_MS = 50_000;
+
+export interface CompletionOptions {
+  maxTokens?: number;
+  /** Abort the provider call after this long (default CHAT_TIMEOUT_MS). */
+  timeoutMs?: number;
+  /** "none" offers the tools but forbids calling them (forces a text answer). */
+  toolChoice?: "auto" | "none";
 }
 
 /**
@@ -194,26 +208,42 @@ export async function chatCompletionWithTools(
   config: LlmConfig,
   messages: AgentMessage[],
   tools: ToolDef[],
-  opts: { maxTokens?: number } = {},
+  opts: CompletionOptions = {},
 ): Promise<Completion> {
-  const res = await fetch(`${config.baseUrl.replace(/\/$/, "")}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${config.apiKey}`,
-    },
-    body: JSON.stringify({
-      model: config.model,
-      messages,
-      temperature: config.temperature,
-      ...(tools.length > 0 ? { tools } : {}),
-      ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`LLM HTTP ${res.status}: ${redactSecret(await res.text(), config.apiKey)}`);
+  const timeoutMs = opts.timeoutMs ?? CHAT_TIMEOUT_MS;
+  // One signal covers the request and reading the body.
+  const signal = AbortSignal.timeout(timeoutMs);
+  let body: z.infer<typeof completionSchema>;
+  try {
+    const res = await fetch(`${config.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      signal,
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: config.model,
+        messages,
+        temperature: config.temperature,
+        ...(tools.length > 0
+          ? { tools, ...(opts.toolChoice ? { tool_choice: opts.toolChoice } : {}) }
+          : {}),
+        ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`LLM HTTP ${res.status}: ${redactSecret(await res.text(), config.apiKey)}`);
+    }
+    body = completionSchema.parse(await res.json());
+  } catch (err) {
+    const name = (err as Error)?.name;
+    if (signal.aborted || name === "TimeoutError" || name === "AbortError") {
+      throw new Error(`LLM request timed out after ${timeoutMs}ms`);
+    }
+    throw err;
   }
-  const message = completionSchema.parse(await res.json()).choices[0]!.message;
+  const message = body.choices[0]!.message;
   return {
     content: message.content ?? "",
     toolCalls: (message.tool_calls ?? []).map((c) => ({
