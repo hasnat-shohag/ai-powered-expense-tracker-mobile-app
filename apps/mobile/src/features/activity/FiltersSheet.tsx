@@ -19,6 +19,8 @@ export type FiltersSheetProps = {
   paymentMethods: string[];
   /** Live result count for the draft filters (debounced). */
   resultCount?: (f: FilterState) => Promise<number>;
+  /** Show the Sort section. Default true; Insights has no list to sort. */
+  showSort?: boolean;
 };
 
 const SORTS = (["newest", "oldest", "highest", "lowest"] as const).map((v) => ({
@@ -59,6 +61,7 @@ export function FiltersSheet({
   categories,
   paymentMethods,
   resultCount,
+  showSort = true,
 }: FiltersSheetProps) {
   const { mode } = useTheme();
   const [draft, setDraft] = useState<FilterState>(value);
@@ -125,14 +128,16 @@ export function FiltersSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title="Filters" snapPoints={["85%"]} scrollable footer={footer}>
-      <Section title="Sort">
-        <SegmentedControl<SortKey>
-          options={SORTS}
-          value={draft.sort}
-          onChange={(sort) => setDraft((d) => ({ ...d, sort }))}
-          accessibilityLabel="Sort"
-        />
-      </Section>
+      {showSort ? (
+        <Section title="Sort">
+          <SegmentedControl<SortKey>
+            options={SORTS}
+            value={draft.sort}
+            onChange={(sort) => setDraft((d) => ({ ...d, sort }))}
+            accessibilityLabel="Sort"
+          />
+        </Section>
+      ) : null}
 
       {categories.length > 0 ? (
         <Section title="Category">

@@ -24,10 +24,10 @@ import { Amount, Button, EmptyState, IconButton, Skeleton, Surface, Text } from 
 import { CategoryBars } from "./CategoryBars";
 import { RecentList } from "./RecentList";
 import { SpendHero } from "./SpendHero";
+import { categoryLabel } from "../shared/spend";
 import {
   avgPerDay,
   buildHomeModel,
-  categoryLabel,
   greetingFor,
   sparkPeriod,
   type HomeModel,

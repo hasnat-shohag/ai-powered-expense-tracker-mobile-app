@@ -4,7 +4,8 @@ import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";
 import { formatAmount } from "../../lib/amount";
 import { Surface, Text } from "../../ui";
-import { categoryLabel, type TopCategory } from "./homeModel";
+import { categoryLabel } from "../shared/spend";
+import type { TopCategory } from "./homeModel";
 
 export type CategoryBarsProps = {
   categories: TopCategory[];

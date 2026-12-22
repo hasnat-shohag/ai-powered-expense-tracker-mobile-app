@@ -10,7 +10,7 @@ import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";
 import { expenseTitle, formatDay } from "../../format";
 import { Amount, Text, hasText } from "../../ui";
-import { categoryLabel } from "../home/homeModel";
+import { categoryLabel } from "../shared/spend";
 import { dhakaTime } from "./groupByDay";
 
 export type ExpenseListItemProps = {

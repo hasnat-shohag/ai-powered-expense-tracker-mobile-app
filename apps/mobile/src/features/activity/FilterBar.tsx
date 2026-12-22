@@ -28,8 +28,9 @@ export function paymentLabel(pm: string): string {
 }
 
 export type FilterBarProps = {
-  search: string;
-  onSearchChange: (text: string) => void;
+  /** The search field renders only when `onSearchChange` is given (Insights hides it). */
+  search?: string;
+  onSearchChange?: (text: string) => void;
   filters: FilterState;
   onChange: (f: FilterState) => void;
   onOpenPeriod: () => void;
@@ -109,7 +110,7 @@ function RemovableChip({ label, onRemove }: { label: string; onRemove: () => voi
 
 /** Activity header controls: search, period chip, filters chip, applied filters. */
 export function FilterBar({
-  search,
+  search = "",
   onSearchChange,
   filters,
   onChange,
@@ -123,31 +124,33 @@ export function FilterBar({
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.line }]}>
-        <Search size={20} strokeWidth={1.75} color={c.textMuted} />
-        <TextInput
-          value={search}
-          onChangeText={onSearchChange}
-          placeholder="Search notes and categories"
-          placeholderTextColor={c.textMuted}
-          returnKeyType="search"
-          autoCorrect={false}
-          accessibilityLabel="Search expenses"
-          selectionColor={c.text}
-          style={[styles.input, { color: c.text, fontFamily: fontFamily["400"] }]}
-        />
-        {search !== "" ? (
-          <Pressable
-            onPress={() => onSearchChange("")}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            style={styles.clear}
-          >
-            <X size={18} strokeWidth={1.75} color={c.textMuted} />
-          </Pressable>
-        ) : null}
-      </View>
+      {onSearchChange ? (
+        <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.line }]}>
+          <Search size={20} strokeWidth={1.75} color={c.textMuted} />
+          <TextInput
+            value={search}
+            onChangeText={onSearchChange}
+            placeholder="Search notes and categories"
+            placeholderTextColor={c.textMuted}
+            returnKeyType="search"
+            autoCorrect={false}
+            accessibilityLabel="Search expenses"
+            selectionColor={c.text}
+            style={[styles.input, { color: c.text, fontFamily: fontFamily["400"] }]}
+          />
+          {search !== "" ? (
+            <Pressable
+              onPress={() => onSearchChange("")}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              style={styles.clear}
+            >
+              <X size={18} strokeWidth={1.75} color={c.textMuted} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={styles.chips}>
         <Chip

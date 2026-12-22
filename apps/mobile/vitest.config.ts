@@ -16,7 +16,7 @@ export default defineConfig({
       "src/db/searchSql.test.ts",
       "src/db/migrations.test.ts",
       "src/db/mappers.test.ts",
-      "src/features/insights/slices.test.ts",
+      "src/features/insights/insightsModel.test.ts",
       "src/features/home/homeModel.test.ts",
       "src/features/activity/groupByDay.test.ts",
       "src/features/activity/customRange.test.ts",

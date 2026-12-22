@@ -3,11 +3,17 @@
  * sparkline series, avg per day and the greeting. Framework-free so it runs
  * under the Node test run (no react-native / expo imports).
  */
-import type { ExpenseSummaryResponse } from "@expense/shared";
 import { DHAKA_OFFSET_MS, type MonthKey, type Period } from "../../filters/period";
+import {
+  DAY_MS,
+  dayToYmd as ymd,
+  deltaPct as pctChange,
+  dhakaDayNumber,
+  ymdToDay,
+  type Summary,
+} from "../shared/spend";
 
-/** Shape returned by `summarize(f)` in db/expenses.ts. */
-export type Summary = ExpenseSummaryResponse;
+export type { Summary };
 
 export interface TopCategory {
   key: string;
@@ -30,21 +36,6 @@ export interface HomeModel {
 export const TOP_N = 4;
 export const OTHER_KEY = "Other";
 export const SPARK_DAYS = 30;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-function dhakaDayNumber(now: Date): number {
-  return Math.floor((now.getTime() + DHAKA_OFFSET_MS) / DAY_MS);
-}
-
-function ymd(dayNumber: number): string {
-  return new Date(dayNumber * DAY_MS).toISOString().slice(0, 10);
-}
-
-function ymdToDay(s: string): number {
-  const [y, m, d] = s.split("-").map(Number) as [number, number, number];
-  return Date.UTC(y, m - 1, d) / DAY_MS;
-}
 
 /** Day number of the last day of a month (Dhaka calendar). */
 function lastDayOfMonth(m: MonthKey): number {
@@ -91,8 +82,7 @@ export function buildHomeModel(
   spark?: { summary: Summary; endDay: string; days?: number },
 ): HomeModel {
   const total = current.total;
-  const deltaPct =
-    previous.total > 0 ? Math.round(((total - previous.total) / previous.total) * 100) : null;
+  const deltaPct = pctChange(total, previous.total);
 
   const cats = current.byCategory
     .filter((c) => c.total > 0)
@@ -134,10 +124,4 @@ export function greetingFor(now: Date = new Date()): string {
   if (h >= 5 && h < 12) return "Good morning";
   if (h >= 12 && h < 17) return "Good afternoon";
   return "Good evening";
-}
-
-/** Display name for a category key; never empty. */
-export function categoryLabel(key: string): string {
-  const t = key.trim();
-  return t === "" || t === "undefined" || t === "null" ? "Uncategorized" : t;
 }

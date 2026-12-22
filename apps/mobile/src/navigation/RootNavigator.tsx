@@ -7,7 +7,7 @@ import { Construction } from "lucide-react-native";
 import { CaptureScreen } from "../features/capture/CaptureScreen";
 import { ReviewScreen } from "../features/review/ReviewScreen";
 import { ExpenseSheet } from "../features/expense/ExpenseSheet";
-import { InsightsScreen } from "../screens/insights/InsightsScreen";
+import { InsightsScreen } from "../features/insights/InsightsScreen";
 import { AccountScreen } from "../screens/account/AccountScreen";
 import { SubscriptionScreen } from "../screens/subscription/SubscriptionScreen";
 import { Gallery } from "../features/dev/Gallery";
@@ -39,9 +39,6 @@ function ExpenseRoute({ navigation, route }: Props<"Expense">) {
   return <ExpenseSheet id={route.params.id} onClose={close} />;
 }
 
-function InsightsRoute({ navigation }: Props<"Insights">) {
-  return <InsightsScreen onClose={() => navigation.goBack()} />;
-}
 function AccountRoute({ navigation }: Props<"Account">) {
   return <AccountScreen onClose={() => navigation.goBack()} />;
 }
@@ -75,7 +72,7 @@ export function RootNavigator() {
       />
       <Stack.Screen name="Review" component={ReviewRoute} options={{ presentation: "modal" }} />
       <Stack.Screen name="Expense" component={ExpenseRoute} options={{ presentation: "modal" }} />
-      <Stack.Screen name="Insights" component={InsightsRoute} />
+      <Stack.Screen name="Insights" component={InsightsScreen} />
       <Stack.Screen name="Account" component={AccountRoute} />
       <Stack.Screen name="Subscription" component={SubscriptionRoute} />
       <Stack.Screen name="Admin" component={AdminPlaceholder} />
