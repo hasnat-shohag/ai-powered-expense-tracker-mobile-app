@@ -11,12 +11,14 @@ import {
 import { enqueueOp } from "./outbox";
 import {
   buildSearchSql,
+  buildSummarySql,
   currentMonthKey,
   monthRangeUtc,
   previousMonth,
-  type ExpenseFilters,
   type MonthKey,
+  type SearchCursor,
 } from "./searchSql";
+import type { FilterState } from "../filters/filters";
 
 // Re-export the pure query helpers so existing importers (db/index.ts, screens)
 // keep their import path.
@@ -24,8 +26,8 @@ export {
   buildSearchSql,
   currentMonthKey,
   previousMonth,
-  type ExpenseFilters,
   type MonthKey,
+  type SearchCursor,
 };
 
 /** Fields a user may edit on a confirmed expense. */
@@ -132,12 +134,12 @@ export async function listExpenses(opts?: {
 
 /** Run a filtered, keyset-paginated History query against local SQLite. */
 export async function searchExpenses(
-  filters: ExpenseFilters,
+  filters: FilterState,
   limit = 30,
-  cursorSpentAt?: string,
+  cursor?: SearchCursor,
 ): Promise<Expense[]> {
   const db = await getDb();
-  const { sql, args } = buildSearchSql(filters, limit, cursorSpentAt);
+  const { sql, args } = buildSearchSql(filters, limit, cursor);
   const rows = await db.getAllAsync<ExpenseRow>(sql, args);
   return rows.map(rowToExpense);
 }
@@ -160,47 +162,25 @@ export async function distinctPaymentMethods(): Promise<string[]> {
   return rows.map((r) => r.pm);
 }
 
-/** Range for the Insights screen: a Dhaka month, an explicit window, or all. */
-export type SummaryRange =
-  | { kind: "month"; month: MonthKey }
-  | { kind: "range"; from: string; to: string }
-  | { kind: "all" };
-
-function rangeBounds(range: SummaryRange): { start?: string; end?: string } {
-  if (range.kind === "month") return monthRangeUtc(range.month);
-  if (range.kind === "range") return { start: range.from, end: range.to };
-  return {};
-}
-
 /**
- * Local analytics over a range: grand total + count, per-category and
+ * Local analytics over a FilterState (sort ignored): grand total + count, per-category and
  * per-payment-method breakdowns, and a daily series (Dhaka-local days via the
  * +6h shift). Mirrors the server `/expenses/summary` shape so the Insights UI
  * could later swap sources without changing. Offline-first: reads SQLite only.
  */
 export async function summarize(
-  range: SummaryRange,
+  f: FilterState,
 ): Promise<ExpenseSummaryResponse> {
   const db = await getDb();
-  const { start, end } = rangeBounds(range);
-  const where: string[] = ["deleted_at IS NULL"];
-  const args: string[] = [];
-  if (start) {
-    where.push("spent_at >= ?");
-    args.push(start);
-  }
-  if (end) {
-    where.push("spent_at < ?");
-    args.push(end);
-  }
-  const W = where.join(" AND ");
+  const q = buildSummarySql(f);
+  const args = q.args;
 
   const totals = await db.getFirstAsync<{
     total: number | null;
     count: number;
     currency: string | null;
   }>(
-    `SELECT SUM(amount) AS total, COUNT(*) AS count, MAX(currency) AS currency FROM expenses WHERE ${W}`,
+    q.totalsSql,
     args,
   );
   const byCategory = await db.getAllAsync<{
@@ -208,7 +188,7 @@ export async function summarize(
     total: number;
     count: number;
   }>(
-    `SELECT category AS key, SUM(amount) AS total, COUNT(*) AS count FROM expenses WHERE ${W} GROUP BY category ORDER BY total DESC`,
+    q.byCategorySql,
     args,
   );
   const byPaymentMethod = await db.getAllAsync<{
@@ -216,11 +196,11 @@ export async function summarize(
     total: number;
     count: number;
   }>(
-    `SELECT COALESCE(payment_method, 'unknown') AS key, SUM(amount) AS total, COUNT(*) AS count FROM expenses WHERE ${W} GROUP BY key ORDER BY total DESC`,
+    q.byPaymentMethodSql,
     args,
   );
   const daily = await db.getAllAsync<{ day: string; total: number; count: number }>(
-    `SELECT date(spent_at, '+6 hours') AS day, SUM(amount) AS total, COUNT(*) AS count FROM expenses WHERE ${W} GROUP BY day ORDER BY day`,
+    q.dailySql,
     args,
   );
 

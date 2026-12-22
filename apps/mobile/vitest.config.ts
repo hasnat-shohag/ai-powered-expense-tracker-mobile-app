@@ -18,6 +18,7 @@ export default defineConfig({
       "src/db/mappers.test.ts",
       "src/screens/home/slices.test.ts",
       "src/filters/period.test.ts",
+      "src/filters/filters.test.ts",
     ],
     environment: "node",
   },

@@ -3,12 +3,8 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Rect } from "react-native-svg";
 import type { ExpenseSummaryResponse } from "@expense/shared";
-import {
-  currentMonthKey,
-  previousMonth,
-  summarize,
-  type SummaryRange,
-} from "../../db";
+import { summarize } from "../../db";
+import { DEFAULT_FILTERS, type FilterState } from "../../filters/filters";
 import { colors, pairFor, radius, space, tabular, type } from "../../theme";
 import { formatTaka } from "../../format";
 import { TopBar } from "../../ui/controls";
@@ -18,11 +14,12 @@ import { SummaryCard, type CategorySlice } from "../home/SummaryCard";
 const RANGES = ["This month", "Last month", "All time"] as const;
 type RangeLabel = (typeof RANGES)[number];
 
-function rangeFor(label: RangeLabel): SummaryRange {
-  if (label === "This month") return { kind: "month", month: currentMonthKey() };
+function rangeFor(label: RangeLabel): FilterState {
+  if (label === "This month")
+    return { ...DEFAULT_FILTERS, period: { kind: "thisMonth" } };
   if (label === "Last month")
-    return { kind: "month", month: previousMonth(currentMonthKey()) };
-  return { kind: "all" };
+    return { ...DEFAULT_FILTERS, period: { kind: "lastMonth" } };
+  return { ...DEFAULT_FILTERS, period: { kind: "all" } };
 }
 
 /**

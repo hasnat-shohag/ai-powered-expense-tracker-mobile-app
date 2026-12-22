@@ -18,8 +18,7 @@ export {
   summarize,
   type ExpensePatch,
   type MonthKey,
-  type ExpenseFilters,
-  type SummaryRange,
+  type SearchCursor,
 } from "./expenses";
 export {
   addPendingCapture,

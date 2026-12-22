@@ -13,8 +13,8 @@ import {
   distinctCategories,
   distinctPaymentMethods,
   searchExpenses,
-  type ExpenseFilters,
 } from "../../db";
+import { DEFAULT_FILTERS, type FilterState } from "../../filters/filters";
 import { colors, radius, space, type } from "../../theme";
 import { TopBar, TextField } from "../../ui/controls";
 import { CategoryChips } from "../home/CategoryChips";
@@ -54,12 +54,14 @@ export function HistoryScreen({
     void distinctPaymentMethods().then(setPayments);
   }, []);
 
-  const filters = useCallback((): ExpenseFilters => {
-    const f: ExpenseFilters = {};
-    if (search.trim()) f.search = search.trim();
-    if (category !== ALL) f.category = category;
-    if (payment !== ALL) f.paymentMethod = payment;
-    return f;
+  const filters = useCallback((): FilterState => {
+    return {
+      ...DEFAULT_FILTERS,
+      period: { kind: "all" },
+      search: search.trim(),
+      categories: category !== ALL ? [category] : [],
+      paymentMethods: payment !== ALL ? [payment] : [],
+    };
   }, [search, category, payment]);
 
   const load = useCallback(async () => {
@@ -82,8 +84,12 @@ export function HistoryScreen({
     if (loadingMore || items.length === 0) return;
     setLoadingMore(true);
     try {
-      const cursor = items[items.length - 1]!.spentAt;
-      const more = await searchExpenses(filters(), PAGE, cursor);
+      const last = items[items.length - 1]!;
+      const more = await searchExpenses(filters(), PAGE, {
+        spentAt: last.spentAt,
+        amount: last.amount,
+        id: last.id,
+      });
       setItems((prev) => [...prev, ...more]);
       setHasMore(more.length === PAGE);
     } finally {
