@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { chatRequestSchema, type ChatResponse } from "@expense/shared";
 import { requireAuth } from "../lib/auth.js";
 import { badRequest, requireMethod, sendJson } from "../lib/http.js";
-import { chatCompletionWithTools } from "../lib/llm.js";
+import { chatCompletionWithTools, describeLlmError } from "../lib/llm.js";
 import { getAppSettings, getLlmConfig } from "../lib/settings.js";
 import { ensureUser } from "../lib/users.js";
 import { ASK_DAILY_LIMIT, claimAskSlot, dhakaDay, nextAskUsage } from "../lib/askUsage.js";
@@ -60,7 +60,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return sendJson(res, 200, body);
   } catch (err) {
     if (err instanceof LlmCallError) {
-      console.error("[chat] llm call failed");
+      console.error("[chat] llm call failed:", describeLlmError(err.cause));
       return sendJson(res, 502, { error: "llm_failed" });
     }
     console.error("[chat] failed:", (err as Error)?.name ?? "error");

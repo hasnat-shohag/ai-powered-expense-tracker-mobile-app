@@ -311,3 +311,68 @@ describe("parseExpenses note length", () => {
     expect(out[0]!.note).toBe("a".repeat(280));
   });
 });
+
+describe("reasoning models that reject tools on chat completions", () => {
+  const tools = [
+    { type: "function" as const, function: { name: "t", description: "d", parameters: { type: "object" } } },
+  ];
+  const messages = [{ role: "user" as const, content: "hi" }];
+  const httpError = (error: Record<string, unknown>) => ({
+    ok: false,
+    status: 400,
+    json: async () => ({ error }),
+    text: async () => JSON.stringify({ error }),
+  });
+  const REJECTED = httpError({
+    message:
+      "Function tools with reasoning_effort are not supported for this model in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'.",
+    type: "invalid_request_error",
+    param: "reasoning_effort",
+    code: null,
+  });
+  const bodies = (m: ReturnType<typeof vi.fn>) => m.mock.calls.map((c) => JSON.parse(c[1].body));
+
+  it("retries with reasoning_effort none, then remembers it for that model", async () => {
+    const { chatCompletionWithTools } = await import("./lib/llm.js");
+    const config = { ...CONFIG, model: "reasoner-a" };
+    const fetchMock = vi.fn().mockResolvedValueOnce(REJECTED).mockResolvedValue(mockChat("done"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect((await chatCompletionWithTools(config, messages, tools)).content).toBe("done");
+    expect(bodies(fetchMock)[0]).not.toHaveProperty("reasoning_effort");
+    expect(bodies(fetchMock)[1]).toMatchObject({ reasoning_effort: "none", tools });
+
+    await chatCompletionWithTools(config, messages, tools);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(bodies(fetchMock)[2]).toMatchObject({ reasoning_effort: "none" });
+
+    // Calls without tools (parse) keep the model's own reasoning.
+    await chatCompletionWithTools(config, messages, []);
+    expect(bodies(fetchMock)[3]).not.toHaveProperty("reasoning_effort");
+  });
+
+  it("retries only once", async () => {
+    const { chatCompletionWithTools } = await import("./lib/llm.js");
+    const fetchMock = vi.fn().mockResolvedValue(REJECTED);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      chatCompletionWithTools({ ...CONFIG, model: "reasoner-b" }, messages, tools),
+    ).rejects.toThrow(/LLM HTTP 400/);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry other 400s, and describes them without the provider message", async () => {
+    const { chatCompletionWithTools, describeLlmError } = await import("./lib/llm.js");
+    const fetchMock = vi.fn().mockResolvedValue(
+      httpError({ message: "private user text", type: "invalid_request_error", param: "temperature", code: "unsupported_value" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const err = await chatCompletionWithTools(CONFIG, messages, tools).catch((e: Error) => e);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const line = describeLlmError(err);
+    expect(line).toBe(
+      "status=400 model=vision-model type=invalid_request_error code=unsupported_value param=temperature",
+    );
+    expect(line).not.toContain("private");
+  });
+});

@@ -12,6 +12,42 @@ export class LlmTimeoutError extends Error {
   }
 }
 
+/** The provider answered with a non-2xx status. `message` holds the scrubbed body. */
+export class LlmHttpError extends Error {
+  readonly type?: string;
+  readonly code?: string;
+  readonly param?: string;
+
+  constructor(
+    readonly status: number,
+    readonly model: string,
+    /** Response body, already scrubbed of the API key. */
+    body: string,
+  ) {
+    super(`LLM HTTP ${status}: ${body}`);
+    this.name = "LlmHttpError";
+    const parsed = safeJson(body);
+    const error = parsed.ok ? (parsed.value as { error?: Record<string, unknown> } | null)?.error : undefined;
+    const field = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 80) : undefined);
+    this.type = field(error?.type);
+    this.code = field(error?.code);
+    this.param = field(error?.param);
+  }
+}
+
+/**
+ * One log-safe line for a failed call. Leaves out the provider's message, which
+ * can quote user content.
+ */
+export function describeLlmError(err: unknown): string {
+  if (!(err instanceof LlmHttpError)) return (err as Error)?.name ?? "error";
+  return [
+    `status=${err.status}`,
+    `model=${err.model}`,
+    ...(["type", "code", "param"] as const).filter((k) => err[k]).map((k) => `${k}=${err[k]}`),
+  ].join(" ");
+}
+
 /** The shared note limit (parsedExpenseSchema / expenseSchema max). */
 const NOTE_MAX = 280;
 
@@ -238,8 +274,19 @@ export interface CompletionOptions {
 }
 
 /**
+ * Models (by base URL) that take function tools on /chat/completions only with
+ * reasoning off, learned from their 400. Kept per warm instance.
+ */
+const toolsNeedNoReasoning = new Set<string>();
+
+/**
  * One chat completion that may offer `tools`; returns the text plus any tool
  * calls. Same key scrubbing on provider errors as `chatCompletion`.
+ *
+ * Newer OpenAI reasoning models reject tools here unless `reasoning_effort` is
+ * "none", while older models and other providers reject that value or field. So
+ * it is sent only after the provider names it in a 400, with one retry inside
+ * the same timeout.
  */
 export async function chatCompletionWithTools(
   config: LlmConfig,
@@ -250,8 +297,8 @@ export async function chatCompletionWithTools(
   const timeoutMs = opts.timeoutMs ?? CHAT_TIMEOUT_MS;
   // One signal covers the request and reading the body.
   const signal = AbortSignal.timeout(timeoutMs);
-  let body: z.infer<typeof completionSchema>;
-  try {
+  const modelKey = `${config.baseUrl}|${config.model}`;
+  const send = async (noReasoning: boolean): Promise<z.infer<typeof completionSchema>> => {
     const res = await fetch(`${config.baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       signal,
@@ -268,13 +315,30 @@ export async function chatCompletionWithTools(
         ...(tools.length > 0
           ? { tools, ...(opts.toolChoice ? { tool_choice: opts.toolChoice } : {}) }
           : {}),
+        ...(noReasoning ? { reasoning_effort: "none" } : {}),
         ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
       }),
     });
     if (!res.ok) {
-      throw new Error(`LLM HTTP ${res.status}: ${redactSecret(await res.text(), config.apiKey)}`);
+      throw new LlmHttpError(res.status, config.model, redactSecret(await res.text(), config.apiKey));
     }
-    body = completionSchema.parse(await res.json());
+    return completionSchema.parse(await res.json());
+  };
+
+  let body: z.infer<typeof completionSchema>;
+  try {
+    const noReasoning = tools.length > 0 && toolsNeedNoReasoning.has(modelKey);
+    try {
+      body = await send(noReasoning);
+    } catch (err) {
+      const rejected =
+        err instanceof LlmHttpError &&
+        err.status === 400 &&
+        (err.param === "reasoning_effort" || err.message.includes("reasoning_effort"));
+      if (!rejected || noReasoning || tools.length === 0) throw err;
+      body = await send(true);
+      toolsNeedNoReasoning.add(modelKey);
+    }
   } catch (err) {
     const name = (err as Error)?.name;
     if (signal.aborted || name === "TimeoutError" || name === "AbortError") {

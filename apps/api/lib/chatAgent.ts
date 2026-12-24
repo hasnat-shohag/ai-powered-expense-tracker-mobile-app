@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { ChatBlock, ChatRequest, ChatResponse, Expense } from "@expense/shared";
 import type { AgentMessage, Completion, CompletionOptions, ToolCall, ToolDef } from "./llm.js";
+import { describeLlmError } from "./llm.js";
 import {
   breakdown,
   breakdownArgs,
@@ -287,7 +288,7 @@ export async function runChatAgent(ctx: ChatAgentContext): Promise<ChatResponse>
     } catch (err) {
       // Tool results already exist on the last round: answer calmly with them.
       if (final) {
-        console.error("[chat] final llm round failed");
+        console.error("[chat] final llm round failed:", describeLlmError(err));
         return { reply: FALLBACK_REPLY, blocks };
       }
       throw new LlmCallError(err);
