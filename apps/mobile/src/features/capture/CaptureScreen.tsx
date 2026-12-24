@@ -8,7 +8,9 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Inbox, WifiOff, X } from "lucide-react-native";
+import Inbox from "lucide-react-native/icons/inbox";
+import WifiOff from "lucide-react-native/icons/wifi-off";
+import X from "lucide-react-native/icons/x";
 import { useAppConfig } from "../../api/appConfig";
 import { ApiError } from "../../api/client";
 import {

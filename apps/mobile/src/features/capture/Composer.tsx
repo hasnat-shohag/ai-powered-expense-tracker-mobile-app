@@ -8,7 +8,11 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { ArrowUp, Camera, Image as ImageIcon, Mic, Square } from "lucide-react-native";
+import ArrowUp from "lucide-react-native/icons/arrow-up";
+import Camera from "lucide-react-native/icons/camera";
+import ImageIcon from "lucide-react-native/icons/image";
+import Mic from "lucide-react-native/icons/mic";
+import Square from "lucide-react-native/icons/square";
 import { fontFamily } from "../../design/fonts";
 import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";

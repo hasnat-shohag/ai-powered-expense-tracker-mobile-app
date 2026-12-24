@@ -1,4 +1,9 @@
-import { Inbox, Plus, Search, SlidersHorizontal, Trash2, Utensils } from "lucide-react-native";
+import Inbox from "lucide-react-native/icons/inbox";
+import Plus from "lucide-react-native/icons/plus";
+import Search from "lucide-react-native/icons/search";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
+import Trash2 from "lucide-react-native/icons/trash";
+import Utensils from "lucide-react-native/icons/utensils";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import { CalendarClock, ChevronDown, Plus } from "lucide-react-native";
+import CalendarClock from "lucide-react-native/icons/calendar-clock";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import Plus from "lucide-react-native/icons/plus";
 import { categoryColor } from "../../design/categoryColor";
 import { fontFamily } from "../../design/fonts";
 import { useTheme } from "../../design/theme";

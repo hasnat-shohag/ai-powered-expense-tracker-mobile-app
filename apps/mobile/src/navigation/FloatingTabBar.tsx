@@ -8,7 +8,12 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { Home, MessageCircle, Plus, Receipt, User, type LucideIcon } from "lucide-react-native";
+import Home from "lucide-react-native/icons/house";
+import MessageCircle from "lucide-react-native/icons/message-circle";
+import Plus from "lucide-react-native/icons/plus";
+import Receipt from "lucide-react-native/icons/receipt";
+import User from "lucide-react-native/icons/user";
+import type { LucideIcon } from "lucide-react-native";
 import { useTheme } from "../design/theme";
 import { tokens } from "../design/tokens";
 import { useReducedMotion } from "../design/useReducedMotion";

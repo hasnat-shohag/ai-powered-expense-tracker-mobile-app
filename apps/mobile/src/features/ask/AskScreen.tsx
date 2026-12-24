@@ -3,7 +3,11 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { ChatBlock, Expense } from "@expense/shared";
-import { ArrowUp, CalendarDays, MessageCircle, RotateCcw, SquarePen } from "lucide-react-native";
+import ArrowUp from "lucide-react-native/icons/arrow-up";
+import CalendarDays from "lucide-react-native/icons/calendar-days";
+import MessageCircle from "lucide-react-native/icons/message-circle";
+import RotateCcw from "lucide-react-native/icons/rotate-ccw";
+import SquarePen from "lucide-react-native/icons/square-pen";
 import { askChat } from "../../api/chat";
 import { useAppConfig } from "../../api/appConfig";
 import { earliestSpentAt, getExpenseById, spentMonths } from "../../db/expenses";

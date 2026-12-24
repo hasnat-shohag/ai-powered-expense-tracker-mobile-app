@@ -11,7 +11,8 @@ import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-
 import * as Haptics from "expo-haptics";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import type { Expense, ExpenseSummaryResponse } from "@expense/shared";
-import { Receipt, SearchX } from "lucide-react-native";
+import Receipt from "lucide-react-native/icons/receipt";
+import SearchX from "lucide-react-native/icons/search-x";
 import {
   countExpenses,
   distinctCategories,

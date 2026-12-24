@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { UsersRound } from "lucide-react-native";
+import UsersRound from "lucide-react-native/icons/users-round";
 import type { AdminUser, Plan } from "@expense/shared";
 import { adminError, changePlan, listUsers } from "../../api/admin";
 import { tokens } from "../../design/tokens";

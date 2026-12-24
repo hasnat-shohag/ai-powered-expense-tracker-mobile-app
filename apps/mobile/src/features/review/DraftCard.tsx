@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { Trash2 } from "lucide-react-native";
+import Trash2 from "lucide-react-native/icons/trash";
 import type { Expense } from "@expense/shared";
 import { tokens } from "../../design/tokens";
 import { IconButton, Surface, Text } from "../../ui";

@@ -1,14 +1,12 @@
 import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import {
-  Cpu,
-  KeyRound,
-  Server,
-  SlidersHorizontal,
-  UsersRound,
-  type LucideIcon,
-} from "lucide-react-native";
+import Cpu from "lucide-react-native/icons/cpu";
+import KeyRound from "lucide-react-native/icons/key-round";
+import Server from "lucide-react-native/icons/server";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
+import UsersRound from "lucide-react-native/icons/users-round";
+import type { LucideIcon } from "lucide-react-native";
 import type { AppSettings, ProviderKeyPublic } from "@expense/shared";
 import { getAdminSettings, listKeys, testModel } from "../../api/admin";
 import { useTheme } from "../../design/theme";

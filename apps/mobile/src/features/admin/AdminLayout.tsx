@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { ShieldOff } from "lucide-react-native";
+import ShieldOff from "lucide-react-native/icons/shield-off";
 import { adminError } from "../../api/admin";
 import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";

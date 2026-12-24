@@ -3,16 +3,14 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } f
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
-import {
-  CalendarClock,
-  Camera,
-  CreditCard,
-  Keyboard as KeyboardIcon,
-  Mic,
-  Paperclip,
-  X,
-  type LucideIcon,
-} from "lucide-react-native";
+import CalendarClock from "lucide-react-native/icons/calendar-clock";
+import Camera from "lucide-react-native/icons/camera";
+import CreditCard from "lucide-react-native/icons/credit-card";
+import KeyboardIcon from "lucide-react-native/icons/keyboard";
+import Mic from "lucide-react-native/icons/mic";
+import Paperclip from "lucide-react-native/icons/paperclip";
+import X from "lucide-react-native/icons/x";
+import type { LucideIcon } from "lucide-react-native";
 import type { Expense } from "@expense/shared";
 import { distinctCategories, getExpenseById } from "../../db/expenses";
 import { categoryColor } from "../../design/categoryColor";

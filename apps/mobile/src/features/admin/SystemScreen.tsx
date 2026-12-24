@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Constants from "expo-constants";
-import { Activity } from "lucide-react-native";
+import Activity from "lucide-react-native/icons/activity";
 import { ApiError, AuthError, checkHealth } from "../../api/client";
 import { API_BASE_URL, isApiConfigured } from "../../config";
 import { useTheme } from "../../design/theme";

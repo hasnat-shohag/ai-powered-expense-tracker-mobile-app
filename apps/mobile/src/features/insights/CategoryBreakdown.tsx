@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react-native";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { Pressable, StyleSheet, View } from "react-native";
 import { categoryColor } from "../../design/categoryColor";
 import { useTheme } from "../../design/theme";

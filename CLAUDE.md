@@ -53,6 +53,7 @@ Data flow: capture, `pending_captures`, `/parse`, editable draft, local SQLite p
 - SQLite migrations in `src/db/migrations.ts` are append-only.
 - Mobile vitest runs only framework-free logic, listed one by one in `apps/mobile/vitest.config.ts`. Add each new pure test to that list; do not add tests that import React Native or Expo modules.
 - Screens and native behavior are checked by typecheck and bundle only. Say so when reporting mobile work.
+- APK size: import each icon from `lucide-react-native/icons/<name>` and each font weight from its own folder, never from the package root. Leave `enableShrinkResourcesInReleaseBuilds` off: it deletes the fonts, which are loaded by name.
 - The app holds no secrets. It reads the public API URL and Clerk publishable key from `app.json` `expo.extra`, overridable with `EXPO_PUBLIC_API_BASE_URL` and `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`.
 
 ## Stale material

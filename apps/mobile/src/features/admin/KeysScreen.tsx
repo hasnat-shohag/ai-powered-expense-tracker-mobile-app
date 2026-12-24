@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
-import { KeyRound, Plus } from "lucide-react-native";
+import KeyRound from "lucide-react-native/icons/key-round";
+import Plus from "lucide-react-native/icons/plus";
 import type { ProviderKeyPublic } from "@expense/shared";
 import { adminError, createKey, deleteKey, listKeys, setKeyActive } from "../../api/admin";
 import { tokens } from "../../design/tokens";

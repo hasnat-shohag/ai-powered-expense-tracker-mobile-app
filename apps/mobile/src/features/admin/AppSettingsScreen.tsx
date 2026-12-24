@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { StyleSheet, Switch, View } from "react-native";
-import { ArrowDown, ArrowUp, X } from "lucide-react-native";
+import ArrowDown from "lucide-react-native/icons/arrow-down";
+import ArrowUp from "lucide-react-native/icons/arrow-up";
+import X from "lucide-react-native/icons/x";
 import type { AppSettings } from "@expense/shared";
 import { adminError, getAdminSettings, putAdminSettings } from "../../api/admin";
 import { ApiError } from "../../api/client";

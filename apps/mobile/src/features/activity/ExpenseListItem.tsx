@@ -4,7 +4,7 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
 import type { Expense } from "@expense/shared";
-import { Trash2 } from "lucide-react-native";
+import Trash2 from "lucide-react-native/icons/trash";
 import { categoryColor } from "../../design/categoryColor";
 import { useTheme } from "../../design/theme";
 import { tokens } from "../../design/tokens";

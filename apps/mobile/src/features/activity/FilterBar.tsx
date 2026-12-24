@@ -1,4 +1,7 @@
-import { CalendarDays, Search, SlidersHorizontal, X } from "lucide-react-native";
+import CalendarDays from "lucide-react-native/icons/calendar-days";
+import Search from "lucide-react-native/icons/search";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
+import X from "lucide-react-native/icons/x";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import type { Source } from "@expense/shared";
 import { fontFamily } from "../../design/fonts";

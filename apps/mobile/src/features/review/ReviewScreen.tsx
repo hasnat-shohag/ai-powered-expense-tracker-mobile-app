@@ -3,7 +3,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "re
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
-import { FileQuestion, X } from "lucide-react-native";
+import FileQuestion from "lucide-react-native/icons/file-question-mark";
+import X from "lucide-react-native/icons/x";
 import type { Expense } from "@expense/shared";
 import { distinctCategories } from "../../db/expenses";
 import { saveDraft, type Draft } from "../../drain";

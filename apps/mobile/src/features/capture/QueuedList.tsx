@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Image, Keyboard, StyleSheet, TextInput, View } from "react-native";
-import { Check, Mic, ReceiptText, Trash2, Type } from "lucide-react-native";
+import Check from "lucide-react-native/icons/check";
+import Mic from "lucide-react-native/icons/mic";
+import ReceiptText from "lucide-react-native/icons/receipt-text";
+import Trash2 from "lucide-react-native/icons/trash";
+import Type from "lucide-react-native/icons/type";
 import type { PendingCapture } from "../../db/pending";
 import { fontFamily } from "../../design/fonts";
 import { useTheme } from "../../design/theme";

@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
-import { ChartColumn, ChevronLeft, MessageCircle, SearchX } from "lucide-react-native";
+import ChartColumn from "lucide-react-native/icons/chart-column";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import MessageCircle from "lucide-react-native/icons/message-circle";
+import SearchX from "lucide-react-native/icons/search-x";
 import {
   countExpenses,
   distinctCategories,
