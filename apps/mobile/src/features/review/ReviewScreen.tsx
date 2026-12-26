@@ -67,6 +67,7 @@ export function ReviewScreen({ draft, onDone, canonicalCategories = [] }: Review
   const remove = (id: string) => setItems((xs) => xs.filter((x) => x.id !== id));
 
   const editingItem = editing ? items.find((x) => x.id === editing.id) ?? null : null;
+  const fromMessages = !!draft.sms;
   const valid = canSave(items);
   const empty = items.length === 0;
 
@@ -94,6 +95,21 @@ export function ReviewScreen({ draft, onDone, canonicalCategories = [] }: Review
     }
   };
 
+  // Every message card removed: record them all as not expenses.
+  const dismissAll = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await saveDraft([], draft);
+      bumpReload();
+      onDone();
+    } catch {
+      setSaveError("Could not save. Try again.");
+    } finally {
+      saving.current = false;
+    }
+  };
+
   // Own sheet host: Review is a native modal, and on iOS sheets portaled to the
   // app-root provider would render underneath it.
   return (
@@ -106,7 +122,9 @@ export function ReviewScreen({ draft, onDone, canonicalCategories = [] }: Review
             </Text>
             {!empty ? (
               <Text variant="label" tone="muted">
-                Check each one before saving
+                {fromMessages
+                  ? "From your bank and wallet messages. Remove any that aren't expenses."
+                  : "Check each one before saving"}
               </Text>
             ) : null}
             {skippedLabel(draft.skipped ?? 0) ? (
@@ -127,7 +145,14 @@ export function ReviewScreen({ draft, onDone, canonicalCategories = [] }: Review
             contentContainerStyle={styles.body}
             keyboardShouldPersistTaps="handled"
           >
-            {empty ? (
+            {empty && fromMessages && draft.items.length > 0 ? (
+              <EmptyState
+                icon={FileQuestion}
+                title="None of these are expenses"
+                body="They won't be shown again. Close to keep them for later."
+                action={{ label: "Done", onPress: () => void dismissAll(), variant: "primary" }}
+              />
+            ) : empty ? (
               <EmptyState
                 icon={FileQuestion}
                 title="Nothing to save"

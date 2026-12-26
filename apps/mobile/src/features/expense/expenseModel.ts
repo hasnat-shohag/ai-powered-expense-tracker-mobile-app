@@ -25,6 +25,10 @@ export function sourceLabel(source: Expense["source"]): string {
       return "Voice";
     case "image":
       return "Receipt";
+    case "sms":
+      return "SMS";
+    case "notification":
+      return "App alert";
     default:
       return "Typed";
   }

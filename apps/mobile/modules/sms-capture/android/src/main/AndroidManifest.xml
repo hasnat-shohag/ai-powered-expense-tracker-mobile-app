@@ -1,0 +1,3 @@
+<!-- Permissions, the SMS receiver and the share intent filters are added by
+     app.plugin.js, so a build with SMS_CAPTURE=off ships without them. -->
+<manifest />

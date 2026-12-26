@@ -8,6 +8,8 @@ import {
   removePendingCaptures,
   type PendingCapture,
 } from "../db";
+import { markSmsReviewed } from "../sms/store";
+import { reviewOutcome } from "../sms/smsModel";
 import { splitParsedGroups } from "./partial";
 
 /**
@@ -21,6 +23,11 @@ export interface Draft {
   imagePaths: (string | null)[];
   /** Captures that failed alone on the server; they stay queued. */
   skipped?: number;
+  /**
+   * Set for a draft built from messages: draft expense id → `sms_inbox` id.
+   * Saving confirms the kept rows and labels removed ones "not an expense".
+   */
+  sms?: Record<string, string>;
 }
 
 async function toRequestCapture(c: PendingCapture) {
@@ -29,6 +36,11 @@ async function toRequestCapture(c: PendingCapture) {
       encoding: FileSystem.EncodingType.Base64,
     });
     return { clientId: c.id, source: c.source, text: "", imageBase64 };
+  }
+  // Sent as text so an API that predates the sms source still reads it; the
+  // rows get their real source back in drainAndParse.
+  if (c.source === "sms" || c.source === "notification") {
+    return { clientId: c.id, source: "text" as const, text: c.rawText };
   }
   return { clientId: c.id, source: c.source, text: c.rawText };
 }
@@ -51,7 +63,12 @@ export async function drainAndParse(): Promise<Draft> {
   const req: ParseRequest = { captures, allowPartial: true };
   const { groups } = await parseCaptures(req);
 
-  return splitParsedGroups<Expense>(pending, groups);
+  const sourceOf = new Map(pending.map((c) => [c.id, c.source]));
+  const restored = groups.map((g) => {
+    const source = sourceOf.get(g.clientId);
+    return source ? { ...g, expenses: g.expenses.map((e) => ({ ...e, source })) } : g;
+  });
+  return splitParsedGroups<Expense>(pending, restored);
 }
 
 /**
@@ -62,9 +79,13 @@ export async function drainAndParse(): Promise<Draft> {
  */
 export async function saveDraft(
   edited: Expense[],
-  drained: { captureIds: string[]; imagePaths: (string | null)[] },
+  drained: { captureIds: string[]; imagePaths: (string | null)[]; sms?: Record<string, string> },
 ): Promise<void> {
   await createExpenses(edited);
   await removePendingCaptures(drained.captureIds);
   await Promise.all(drained.imagePaths.map((p) => deleteCaptureFile(p)));
+  if (drained.sms) {
+    const { confirmed, rejected } = reviewOutcome(drained.sms, edited.map((e) => e.id));
+    await markSmsReviewed(confirmed, rejected);
+  }
 }

@@ -4,9 +4,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
+import BellRing from "lucide-react-native/icons/bell-ring";
 import Camera from "lucide-react-native/icons/camera";
 import CreditCard from "lucide-react-native/icons/credit-card";
 import KeyboardIcon from "lucide-react-native/icons/keyboard";
+import MessageSquareText from "lucide-react-native/icons/message-square-text";
 import Mic from "lucide-react-native/icons/mic";
 import Paperclip from "lucide-react-native/icons/paperclip";
 import X from "lucide-react-native/icons/x";
@@ -37,6 +39,8 @@ const SOURCE_ICON: Record<Expense["source"], LucideIcon> = {
   text: KeyboardIcon,
   voice: Mic,
   image: Camera,
+  sms: MessageSquareText,
+  notification: BellRing,
 };
 
 type Picker = "category" | "date" | null;

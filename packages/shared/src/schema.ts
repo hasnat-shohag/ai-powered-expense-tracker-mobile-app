@@ -1,7 +1,14 @@
 import { z } from "zod";
 
-/** Capture source. */
-export const sourceSchema = z.enum(["text", "image", "voice"]);
+/**
+ * Capture source. `sms` rows come from a bank or mobile-banking SMS read on the
+ * phone; `notification` rows from a payment app's notification. Older APKs only
+ * know the first three, so `/sync` downgrades the new values to `text` for any
+ * client that does not send `extendedSources` (see api/sync.ts).
+ */
+export const sourceSchema = z.enum(["text", "image", "voice", "sms", "notification"]);
+/** The sources every installed APK understands. */
+export const LEGACY_SOURCES = ["text", "image", "voice"] as const;
 export type Source = z.infer<typeof sourceSchema>;
 
 /** Sync operation kind for the outbox. */
@@ -63,6 +70,9 @@ export const syncRequestSchema = z.object({
   // ISO-8601 UTC cursor; null on first sync (pull everything).
   since: z.string().datetime({ offset: true }).nullable().default(null),
   ops: z.array(syncPushOpSchema).default([]),
+  // True from apps that understand the `sms` and `notification` sources.
+  // Older apps omit it and get those rows back as `text`.
+  extendedSources: z.boolean().optional(),
 });
 export type SyncRequest = z.infer<typeof syncRequestSchema>;
 

@@ -52,7 +52,8 @@ export async function syncNow(): Promise<SyncResult> {
       listOutbox(),
       getMeta(SYNC_CURSOR_KEY),
     ]);
-    const req: SyncRequest = { since, ops: outbox.map((e) => e.push) };
+    // extendedSources: this app understands sms and notification rows.
+    const req: SyncRequest = { since, ops: outbox.map((e) => e.push), extendedSources: true };
 
     const res = await syncWithServer(req);
 
