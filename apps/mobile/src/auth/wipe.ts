@@ -11,12 +11,12 @@ import { getDb, getMeta, setMeta } from "../db";
 /** app_meta key holding the Clerk user id the local data currently belongs to. */
 const ACTIVE_USER_KEY = "auth.active_user_id";
 
-/** Delete every local row (expenses, outbox, pending captures, and meta). */
+/** Delete every local row (expenses, outbox, pending captures, SMS inbox, and meta). */
 export async function wipeLocalData(): Promise<void> {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
     await db.execAsync(
-      "DELETE FROM expenses; DELETE FROM outbox; DELETE FROM pending_captures; DELETE FROM app_meta;",
+      "DELETE FROM expenses; DELETE FROM outbox; DELETE FROM pending_captures; DELETE FROM sms_inbox; DELETE FROM app_meta;",
     );
   });
 }

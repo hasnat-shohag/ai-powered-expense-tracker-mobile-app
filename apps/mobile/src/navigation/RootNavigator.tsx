@@ -14,6 +14,8 @@ import { ExpenseSheet } from "../features/expense/ExpenseSheet";
 import { InsightsScreen } from "../features/insights/InsightsScreen";
 import { AccountScreen } from "../features/profile/AccountScreen";
 import { SubscriptionScreen } from "../features/profile/SubscriptionScreen";
+import { SmsSetupScreen } from "../features/sms/SmsSetupScreen";
+import { useShareIntake } from "../features/sms/useShareIntake";
 import { Gallery } from "../features/dev/Gallery";
 import { Tabs } from "./Tabs";
 import type { RootParams } from "./types";
@@ -49,8 +51,12 @@ function AccountRoute({ navigation }: Props<"Account">) {
 function SubscriptionRoute({ navigation }: Props<"Subscription">) {
   return <SubscriptionScreen onClose={() => navigation.goBack()} />;
 }
+function SmsSetupRoute({ navigation }: Props<"SmsSetup">) {
+  return <SmsSetupScreen onClose={() => navigation.goBack()} />;
+}
 
 export function RootNavigator() {
+  useShareIntake();
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Tabs" component={Tabs} />
@@ -64,6 +70,7 @@ export function RootNavigator() {
       <Stack.Screen name="Insights" component={InsightsScreen} />
       <Stack.Screen name="Account" component={AccountRoute} />
       <Stack.Screen name="Subscription" component={SubscriptionRoute} />
+      <Stack.Screen name="SmsSetup" component={SmsSetupRoute} />
       <Stack.Screen name="Admin" component={AdminHome} />
       <Stack.Screen name="AdminModels" component={ModelsScreen} />
       <Stack.Screen name="AdminKeys" component={KeysScreen} />

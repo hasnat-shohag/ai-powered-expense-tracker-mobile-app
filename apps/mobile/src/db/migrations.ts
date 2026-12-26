@@ -76,6 +76,28 @@ export const migrations: string[] = [
   ALTER TABLE expenses DROP COLUMN merchant;
   ALTER TABLE expenses DROP COLUMN description;
   `,
+  // v3 — messages read from bank and wallet SMS (and shared into the app).
+  // Only money messages that passed the phone-side filter are ever stored,
+  // with balances and long numbers masked. `dedupe_key` makes re-reading the
+  // inbox idempotent. `label` keeps the user's verdict from review (expense or
+  // not), the training data for a later on-device classifier.
+  `
+  CREATE TABLE IF NOT EXISTS sms_inbox (
+    id          TEXT PRIMARY KEY NOT NULL,
+    dedupe_key  TEXT NOT NULL UNIQUE,
+    sender      TEXT NOT NULL,
+    body        TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    status      TEXT NOT NULL,
+    parsed      TEXT,
+    label       TEXT,
+    expense_id  TEXT,
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_sms_inbox_status ON sms_inbox (status, received_at);
+  `,
 ];
 
 /** The schema version this build expects — the count of migrations. */

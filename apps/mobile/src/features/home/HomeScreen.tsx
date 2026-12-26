@@ -28,6 +28,7 @@ import { Amount, Button, EmptyState, IconButton, Skeleton, Surface, Text } from 
 import { CategoryBars } from "./CategoryBars";
 import { RecentList } from "./RecentList";
 import { SpendHero } from "./SpendHero";
+import { SmsBanner } from "../sms/SmsBanner";
 import { categoryLabel } from "../shared/spend";
 import {
   avgPerDay,
@@ -341,6 +342,7 @@ export function HomeScreen() {
             />
           </View>
         </View>
+        <SmsBanner />
         <View style={stale ? styles.stale : null}>{body}</View>
       </ScrollView>
     </View>

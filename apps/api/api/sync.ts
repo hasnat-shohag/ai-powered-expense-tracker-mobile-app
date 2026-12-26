@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { and, eq, gt, sql } from "drizzle-orm";
 import {
+  LEGACY_SOURCES,
   syncRequestSchema,
   expenseSchema,
   type Expense,
@@ -74,7 +75,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ),
       );
 
-    const changed = changedRows.map(fromRow);
+    // Older APKs reject sources they don't know, which would break their sync.
+    const changed = changedRows
+      .map(fromRow)
+      .map((e) => (parsed.data.extendedSources ? e : toLegacySource(e)));
     const cursor = changed.reduce(
       (max, e) => (e.updatedAt > max ? e.updatedAt : max),
       since ? since.toISOString() : new Date(0).toISOString(),
@@ -126,6 +130,14 @@ export function toUpsertValues(
   } = rest;
   if (noteProvided) update.note = note;
   return { insert, update };
+}
+
+/**
+ * For apps that predate the `sms` and `notification` sources: send those rows
+ * as `text`. The stored row keeps its real source.
+ */
+export function toLegacySource(e: Expense): Expense {
+  return (LEGACY_SOURCES as readonly string[]).includes(e.source) ? e : { ...e, source: "text" };
 }
 
 /** DB row → wire Expense (validated; owner_id is stripped by the schema). */

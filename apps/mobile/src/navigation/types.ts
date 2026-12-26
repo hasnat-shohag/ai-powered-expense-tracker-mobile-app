@@ -18,6 +18,7 @@ export type RootParams = {
   Insights: { filters?: Partial<FilterState> };
   Account: undefined;
   Subscription: undefined;
+  SmsSetup: undefined;
   Admin: undefined;
   AdminModels: undefined;
   AdminKeys: undefined;

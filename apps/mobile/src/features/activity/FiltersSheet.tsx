@@ -26,7 +26,7 @@ const SORTS = (["newest", "oldest", "highest", "lowest"] as const).map((v) => ({
   value: v,
   label: SORT_LABELS[v],
 }));
-const SOURCES: Source[] = ["text", "image", "voice"];
+const SOURCES: Source[] = ["text", "image", "voice", "sms", "notification"];
 const COUNT_DEBOUNCE_MS = 250;
 
 function toggle<T>(list: T[], v: T): T[] {

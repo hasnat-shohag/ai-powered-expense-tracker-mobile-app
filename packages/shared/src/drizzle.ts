@@ -39,7 +39,7 @@ export const expenses = pgTable(
     // cash | bKash | card | bank | ... — nullable, extracted when mentioned.
     paymentMethod: text("payment_method"),
     // How the expense was captured.
-    source: text("source", { enum: ["text", "image", "voice"] }).notNull(),
+    source: text("source", { enum: ["text", "image", "voice", "sms", "notification"] }).notNull(),
     // Original input kept for later re-parse.
     rawInput: text("raw_input").notNull().default(""),
     // R2 object key for image-source rows only.

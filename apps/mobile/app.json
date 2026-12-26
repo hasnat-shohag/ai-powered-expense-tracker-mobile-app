@@ -36,7 +36,8 @@
             "enableProguardInReleaseBuilds": true
           }
         }
-      ]
+      ],
+      "./modules/sms-capture/app.plugin.js"
     ],
     "extra": {
       "eas": {

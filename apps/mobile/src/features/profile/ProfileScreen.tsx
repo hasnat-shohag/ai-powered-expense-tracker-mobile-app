@@ -5,6 +5,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useAuth, useUser } from "@clerk/clerk-expo";
 import Constants from "expo-constants";
 import CreditCard from "lucide-react-native/icons/credit-card";
+import MessageSquareText from "lucide-react-native/icons/message-square-text";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
 import UserRound from "lucide-react-native/icons/user-round";
 import type { LucideIcon } from "lucide-react-native";
@@ -199,6 +200,15 @@ export function ProfileScreen() {
           leading={<RowIcon icon={CreditCard} />}
           onPress={() => nav.navigate("Subscription")}
           chevron
+        />
+      </Section>
+
+      <Section title="Capture">
+        <ListRow
+          title="Bank and wallet messages"
+          subtitle="Add expenses from bKash, Nagad and bank SMS"
+          leading={<RowIcon icon={MessageSquareText} />}
+          onPress={() => nav.navigate("SmsSetup")}
         />
       </Section>
 

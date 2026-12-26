@@ -31,6 +31,7 @@ export default defineConfig({
       "src/features/profile/profileModel.test.ts",
       "src/features/admin/adminModel.test.ts",
       "src/features/ask/askModel.test.ts",
+      "src/sms/smsModel.test.ts",
     ],
     environment: "node",
   },

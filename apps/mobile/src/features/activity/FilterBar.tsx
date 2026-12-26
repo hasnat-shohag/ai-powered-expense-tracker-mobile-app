@@ -16,6 +16,8 @@ export const SOURCE_LABELS: Record<Source, string> = {
   text: "Text",
   image: "Photo",
   voice: "Voice",
+  sms: "SMS",
+  notification: "App alert",
 };
 
 export const SORT_LABELS: Record<SortKey, string> = {

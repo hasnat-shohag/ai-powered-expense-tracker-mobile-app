@@ -25,6 +25,10 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "production-nosms": {
+      "extends": "production",
+      "env": { "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a", "SMS_CAPTURE": "off" }
     }
   },
   "submit": {

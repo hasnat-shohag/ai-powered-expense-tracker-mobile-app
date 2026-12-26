@@ -13,8 +13,22 @@ const { DatabaseSync } = (await import(/* @vite-ignore */ sqliteModule)) as {
 };
 
 describe("sqlite migrations", () => {
-  it("targets version 2", () => {
-    expect(TARGET_VERSION).toBe(2);
+  it("targets version 3", () => {
+    expect(TARGET_VERSION).toBe(3);
+  });
+
+  it("v3 creates sms_inbox with a unique dedupe key", () => {
+    const db = new DatabaseSync(":memory:");
+    for (const m of migrations) db.exec(m);
+    const insert = (id: string) =>
+      db
+        .prepare(
+          "INSERT INTO sms_inbox (id, dedupe_key, sender, body, received_at, kind, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .run(id, "bkash:ab12", "bKash", "Payment Tk 300", "2026-12-26T00:00:00.000Z", "expense", "pending", "t", "t");
+    insert("a");
+    expect(() => insert("b")).toThrow();
+    db.close();
   });
 
   it("v2 adds note, backfills it and drops merchant/description", () => {

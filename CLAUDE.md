@@ -44,6 +44,12 @@ pnpm lint        # no-op stub, no linter configured
 
 Data flow: capture, `pending_captures`, `/parse`, editable draft, local SQLite plus `outbox`, `/sync`.
 
+SMS capture (Android only):
+- `apps/mobile/modules/sms-capture/` is a local Expo module (Kotlin): an `SMS_RECEIVED` receiver, a phone-side filter (`SmsGate.kt`) that drops anything that isn't a money message before it is stored, an inbox reader, and the Android share sheet. Its `app.plugin.js` adds the permissions, receiver and share intent filters; a build with `SMS_CAPTURE=off` (EAS profile `production-nosms`) ships without the SMS permissions.
+- `packages/shared/src/sms/` reads one SMS: per-bank and wallet rules (ported from bd-trx-parser, MIT), OTP and promo filtering, masking, dedupe keys. Keep its patterns in step with `SmsGate.kt`.
+- `apps/mobile/src/sms/` stores money messages in `sms_inbox` (SQLite v3), sends rule-read expenses to Review from the Home banner, and queues unreadable ones for `/parse` when the user allows the AI fallback.
+- Sources `sms` and `notification` are new. `/sync` sends them to older apps as `text` unless the request has `extendedSources`. Deploy the API before shipping an APK that saves SMS expenses, or that APK's sync is refused.
+
 ## Conventions and gotchas
 
 - ESM everywhere with `.js` specifiers on relative imports, even for `.ts` files.

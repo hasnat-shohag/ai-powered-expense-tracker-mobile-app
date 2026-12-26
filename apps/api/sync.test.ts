@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { toUpsertValues } from "./api/sync.js";
+import { toLegacySource, toUpsertValues } from "./api/sync.js";
 
 const base = {
   id: "018f0000-0000-7000-8000-000000000001",
@@ -35,5 +35,17 @@ describe("toUpsertValues", () => {
     );
     expect(insert.note).toBe("Star cafe");
     expect(update.note).toBe("Star cafe");
+  });
+});
+
+describe("toLegacySource", () => {
+  it("sends sms and notification rows to older apps as text", () => {
+    expect(toLegacySource({ ...base, source: "sms" }).source).toBe("text");
+    expect(toLegacySource({ ...base, source: "notification" }).source).toBe("text");
+  });
+
+  it("leaves the sources older apps know untouched", () => {
+    const voice = { ...base, source: "voice" as const };
+    expect(toLegacySource(voice)).toBe(voice);
   });
 });

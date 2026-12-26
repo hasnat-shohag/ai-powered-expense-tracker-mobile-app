@@ -12,3 +12,4 @@ export type {
   ProviderKeyRow,
   NewProviderKeyRow,
 } from "./drizzle.js";
+export * as sms from "./sms/index.js";
