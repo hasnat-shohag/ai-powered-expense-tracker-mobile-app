@@ -57,7 +57,7 @@ const FAILED = /\b(failed|unsuccessful|declined|insufficient|could\s+not\s+be\s+
 /** An amount next to a currency word or sign, in either order. */
 const AMOUNT_NEAR_CURRENCY = /(?:\b(?:Tk|BDT|USD|Taka)\.?|৳)\s*\d|\d[\d,]*(?:\.\d+)?\s*(?:Tk|BDT|Taka|টাকা)\b/i;
 const MONEY_WORD =
-  /\b(debited|credited|purchase[ds]?|payment|paid|sent|send\s+money|cash\s*(?:out|in|wd)|withdra\w*|received|transfer\w*|bill|txn|transaction|recharge|POS)\b|খরচ|পেমেন্ট|পরিশোধ|প্রেরণ|উত্তোলন|জমা|ক্রয়|লেনদেন/i;
+  /\b(debited|credited|purchase[ds]?|payment|paid|sent|send\s+money|cash\s*(?:out|in|wd)|withdra\w*|received|transfer\w*|bill|txn|transaction|recharge|POS|thanks\s+for\s+using)\b|খরচ|পেমেন্ট|পরিশোধ|প্রেরণ|উত্তোলন|জমা|ক্রয়|লেনদেন/i;
 
 /**
  * Cheap filter that runs before anything is stored: does this look like a

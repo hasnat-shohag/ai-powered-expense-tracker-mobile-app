@@ -128,6 +128,8 @@ describe("helpers", () => {
     expect(looksFinancial(F.bkashPayment)).toBe(true);
     expect(looksFinancial("Meet at 5? Bring Tk")).toBe(false);
     expect(looksFinancial("৳ ৫০০ খরচ হয়েছে")).toBe(true);
+    // Midland card alerts carry no other money word; dropping them here hid every one.
+    expect(looksFinancial(F.midland)).toBe(true);
   });
 
   it("masks balances and long numbers but keeps the transaction id", () => {

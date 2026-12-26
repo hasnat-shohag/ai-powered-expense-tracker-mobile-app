@@ -17,7 +17,7 @@ export type SmsStatus =
   | "skipped"
   /** No rule could read it; queued for the Parse model. */
   | "sent_to_parse"
-  /** No rule could read it and the AI fallback is off. */
+  /** No rule could read it, and it stays on the phone (fallback off, or not from a known bank or wallet). */
   | "unread";
 
 export type SmsKindStored = sms.SmsKind | "unreadable";
@@ -46,7 +46,12 @@ export interface SmsRecord {
 
 /**
  * Decide what to keep for one message. Returns null when the message should
- * not be stored at all (OTP, promotion, failed payment, not money).
+ * not be stored at all (OTP, promotion, failed payment, not money, or a
+ * personal text no rule can read).
+ *
+ * Only messages from a known bank or wallet sender go to the AI fallback, so a
+ * personal chat that happens to mention money never leaves the phone, as the
+ * disclosure screen promises.
  */
 export function planSms(
   input: { sender: string; body: string; receivedAt: number },
@@ -61,7 +66,9 @@ export function planSms(
     receivedAt: new Date(input.receivedAt).toISOString(),
   };
   if (reading.status === "unreadable") {
-    return { ...base, kind: "unreadable", status: opts.aiFallback ? "sent_to_parse" : "unread", parsed: null };
+    if (!reading.knownSender && isPersonalNumber(input.sender)) return null;
+    const toAi = opts.aiFallback && reading.knownSender;
+    return { ...base, kind: "unreadable", status: toAi ? "sent_to_parse" : "unread", parsed: null };
   }
   const { txn } = reading;
   return {
@@ -77,6 +84,14 @@ export function planSms(
       reference: txn.reference,
     },
   };
+}
+
+/**
+ * True for a sender that is a person's phone number (+8801711..., 01711...).
+ * Banks and wallets send from names (bKash, EBL) or short codes (16216).
+ */
+export function isPersonalNumber(sender: string): boolean {
+  return /^\+?\d{10,}$/.test(sender.replace(/[\s()-]/g, ""));
 }
 
 /**

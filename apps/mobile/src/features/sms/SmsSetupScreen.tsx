@@ -108,8 +108,9 @@ export function SmsSetupScreen({ onClose }: { onClose: () => void }) {
                 personal chats and one-time codes, is skipped on your phone and never stored or sent anywhere.
               </Point>
               <Point title="What leaves your phone">
-                Nothing, until you confirm an expense. A confirmed expense is synced to your account like any other,
-                with a copy of the message that has balances and account numbers hidden.
+                Nothing, until you confirm an expense, unless you turn on the AI option below. A confirmed expense is
+                synced to your account like any other, with a copy of the message that has balances and account
+                numbers hidden.
               </Point>
               <Point title="You decide">
                 Every expense waits for you on a review screen. You can turn this off at any time here.
@@ -122,8 +123,8 @@ export function SmsSetupScreen({ onClose }: { onClose: () => void }) {
                   Use AI for messages the app can't read
                 </Text>
                 <Text variant="caption" tone="muted">
-                  Sends the text of an unfamiliar bank or wallet SMS, with balances and account numbers hidden, to
-                  the AI model that reads your typed expenses.
+                  When a message from bKash, Nagad or a supported bank has a layout the app can't read, sends its
+                  text, with balances and account numbers hidden, to the AI model that reads your typed expenses.
                 </Text>
               </View>
               <Switch

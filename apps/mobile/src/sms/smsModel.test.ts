@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHint, planSms, reviewOutcome, smsBannerLabel, smsToExpense } from "./smsModel";
+import { isPersonalNumber, parseHint, planSms, reviewOutcome, smsBannerLabel, smsToExpense } from "./smsModel";
 
 const AT = Date.parse("2026-12-26T04:30:00.000Z");
 const PAYMENT =
@@ -27,6 +27,22 @@ describe("planSms", () => {
     const body = "Tk 120 debited for Robi recharge at 10:15.";
     expect(planSms({ sender: "bKash", body, receivedAt: AT }, { aiFallback: true })?.status).toBe("sent_to_parse");
     expect(planSms({ sender: "bKash", body, receivedAt: AT }, { aiFallback: false })?.status).toBe("unread");
+  });
+
+  it("never sends a message from an unknown sender to the Parse model", () => {
+    const body = "Your card was debited BDT 450.00 at KFC Gulshan.";
+    expect(planSms({ sender: "SomeBank", body, receivedAt: AT }, { aiFallback: true })?.status).toBe("unread");
+  });
+
+  it("stores nothing for a personal text no rule can read, even when it mentions money", () => {
+    const body = "Bro I sent you Tk 500 for lunch";
+    expect(planSms({ sender: "+8801711000000", body, receivedAt: AT }, { aiFallback: true })).toBeNull();
+    expect(planSms({ sender: "01711 000000", body, receivedAt: AT }, { aiFallback: false })).toBeNull();
+  });
+
+  it("still reads a bank layout texted from a phone number", () => {
+    const r = planSms({ sender: "+8801711000000", body: PAYMENT, receivedAt: AT }, { aiFallback: true });
+    expect(r).toMatchObject({ kind: "expense", status: "pending" });
   });
 
   it("stores nothing for OTPs and non-money messages", () => {
@@ -68,5 +84,15 @@ describe("labels", () => {
     expect(smsBannerLabel(1)).toBe("1 expense from messages");
     expect(smsBannerLabel(3)).toBe("3 expenses from messages");
     expect(parseHint("X")).toMatch(/^Bank or mobile wallet SMS\./);
+  });
+});
+
+describe("isPersonalNumber", () => {
+  it("tells phone numbers from bank names and short codes", () => {
+    expect(isPersonalNumber("+8801711000000")).toBe(true);
+    expect(isPersonalNumber("01711-000000")).toBe(true);
+    expect(isPersonalNumber("16216")).toBe(false);
+    expect(isPersonalNumber("bKash")).toBe(false);
+    expect(isPersonalNumber("Shared")).toBe(false);
   });
 });

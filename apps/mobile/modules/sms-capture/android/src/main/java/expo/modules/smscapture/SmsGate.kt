@@ -17,7 +17,7 @@ object SmsGate {
   )
 
   private val moneyWord = Regex(
-    """\b(debited|credited|purchase[ds]?|payment|paid|sent|send\s+money|cash\s*(?:out|in|wd)|withdra\w*|received|transfer\w*|bill|txn|transaction|recharge|POS)\b|খরচ|পেমেন্ট|পরিশোধ|প্রেরণ|উত্তোলন|জমা|ক্রয়|লেনদেন""",
+    """\b(debited|credited|purchase[ds]?|payment|paid|sent|send\s+money|cash\s*(?:out|in|wd)|withdra\w*|received|transfer\w*|bill|txn|transaction|recharge|POS|thanks\s+for\s+using)\b|খরচ|পেমেন্ট|পরিশোধ|প্রেরণ|উত্তোলন|জমা|ক্রয়|লেনদেন""",
     RegexOption.IGNORE_CASE,
   )
 
